@@ -4,6 +4,7 @@ import { useApi } from '../api/client';
 import { shortSha } from '../format';
 import { ActionDialog } from './ActionDialog';
 import { request } from './actions';
+import { DependencyDialog } from './DependencyDialog';
 import { DiffView } from './DiffView';
 import { RefsSection } from './RefsSection';
 import { stateLabel } from './state';
@@ -17,6 +18,7 @@ export function ItemPanel({ itemId, workspaces, onChanged, onSelect }: { itemId:
   const [diff, setDiff] = useState<Diff | null>(null);
   const [opened, setOpened] = useState<{ path: string; text: string } | null>(null);
   const [pending, setPending] = useState<ActionRequest | null>(null);
+  const [placing, setPlacing] = useState<ActionRequest | null>(null);
   const [reloads, setReloads] = useState(0);
   useEffect(() => {
     let live = true;
@@ -34,8 +36,10 @@ export function ItemPanel({ itemId, workspaces, onChanged, onSelect }: { itemId:
   if (!detail) return <p className="muted">Loading item…</p>;
   return <article className="item-panel"><h2>{detail.Item.Name}</h2>{detail.Item.Description && <p>{detail.Item.Description}</p>}<p className="muted">{detail.Item.Tools.join(' + ')}</p>{error && <p role="alert">{error}</p>}
     {pending && <ActionDialog request={pending} onClose={closeDialog} />}
+    {placing && <DependencyDialog itemId={placing.ItemID} name={detail.Item.Name} workspaceId={placing.WorkspaceID} tools={placing.Tools}
+      onPlain={() => { setPending(placing); setPlacing(null); }} onClose={applied => { setPlacing(null); closeDialog(applied); }} />}
     {['skill', 'hook', 'plugin', 'memory', 'rule'].includes(detail.Item.Kind)
-      ? <SkillActions detail={detail} workspaces={workspaces} onAction={setPending} />
+      ? <SkillActions detail={detail} workspaces={workspaces} onAction={setPending} onPlace={setPlacing} />
       : <p className="muted">Actions for {detail.Item.Kind}s arrive in a later phase.</p>}
     <ExclusionSection detail={detail} workspaces={workspaces} onAction={setPending} />
     <h3>Versions</h3>{detail.Versions.map(v => <section className="version" key={v.ID}><h4>{shortSha(v.Digest)} · {v.CreatedAt.slice(0, 10)}</h4>{v.Notes.map((note, i) => <p key={i}>{note}</p>)}<ul>{v.Origins.map((origin, i) => <li key={i}>{origin.SourceLabel} · {origin.Path}</li>)}</ul><ul>{v.Files.map(file => <li key={file.Path}><button className="text-button" disabled={file.Absent || Boolean(file.Link) || !file.SHA} onClick={() => void open(file.Path, file.SHA)}>{file.Path}</button> <span className="muted">{file.Mode.toString(8)}{file.Link && ` · link → ${file.Link}`}{file.Absent && ' · content not stored'}{file.Redacted.length > 0 && ` · redacted: ${file.Redacted.join(', ')}`}</span></li>)}</ul></section>)}
@@ -49,7 +53,7 @@ export function ItemPanel({ itemId, workspaces, onChanged, onSelect }: { itemId:
 
 const sourceStates: Record<string, string> = { newer: 'newer than the catalog', same: 'matches the catalog', missing: 'missing', older: 'matches an earlier catalog version' };
 
-function SkillActions({ detail, workspaces, onAction }: { detail: ItemDetail; workspaces: Workspace[]; onAction: (r: ActionRequest) => void }) {
+function SkillActions({ detail, workspaces, onAction, onPlace }: { detail: ItemDetail; workspaces: Workspace[]; onAction: (r: ActionRequest) => void; onPlace: (r: ActionRequest) => void }) {
   const projects = workspaces.filter(w => !w.Global);
   const [tools, setTools] = useState<string[]>(detail.Item.Tools);
   const [project, setProject] = useState(projects[0]?.ID || 0);
@@ -74,7 +78,7 @@ function SkillActions({ detail, workspaces, onAction }: { detail: ItemDetail; wo
         {unsupported.map(c => <Unsupported key={c.Tool} cell={c} />)}</fieldset>
       <button disabled={tools.length === 0} onClick={() => onAction(request('make_global', { ItemID, Tools: tools }))}>Make global</button></>}
       {projectable && <><label>Project<select value={project} onChange={e => setProject(Number(e.target.value))}>{projects.map(w => <option key={w.ID} value={w.ID}>{w.Name}</option>)}</select></label>
-      <button disabled={tools.length === 0 || !project} onClick={() => onAction(request('add_to_project', { ItemID, WorkspaceID: project, Tools: tools }))}>Add to project</button></>}
+      <button disabled={tools.length === 0 || !project} onClick={() => (memory ? onAction : onPlace)(request('add_to_project', { ItemID, WorkspaceID: project, Tools: tools }))}>Add to project</button></>}
     </section>
   </>;
 }
