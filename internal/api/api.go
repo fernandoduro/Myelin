@@ -251,3 +251,23 @@ type ScanResult struct {
 	Listed, Ingested, NewItems, NewVersions int
 	Skipped                                 map[string]int
 }
+
+type ItemRefs struct {
+	Uses, UsedBy, Dropped []RefEdge
+	External              []ExternalRef
+}
+
+type RefEdge struct {
+	ItemID          int64
+	Key, Name, Kind string
+	Tools, Forms    []string
+	Evidence        string
+	Manual, Placed  bool
+}
+
+type ExternalRef struct {
+	Text, Kind, Evidence string
+	Present              *bool
+}
+
+type RefOverride struct{ TargetKey, Verdict string }
