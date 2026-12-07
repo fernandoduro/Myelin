@@ -1,4 +1,4 @@
-# myelin
+# Myelin
 
 Myelin is the coating on nerve fibres that makes signals travel faster and cost less. The brain lays it down along the paths it actually uses. This tool does the same for AI coding agents.
 
