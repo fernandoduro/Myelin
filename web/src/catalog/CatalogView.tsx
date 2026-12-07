@@ -43,6 +43,6 @@ export function CatalogView({ origin = 0 }: { origin?: number }) {
       {error && <p role="alert">{error}</p>}
       <ItemList rows={shown} selectedId={selectedItem} onSelect={setSelectedItem} />
     </section>
-    <section className="environment-detail">{selectedItem ? <ItemPanel itemId={selectedItem} workspaces={workspaces} onChanged={() => setReloads(n => n + 1)} /> : <p className="muted">Pick an item.</p>}</section>
+    <section className="environment-detail">{selectedItem ? <ItemPanel itemId={selectedItem} workspaces={workspaces} onSelect={setSelectedItem} onChanged={() => setReloads(n => n + 1)} /> : <p className="muted">Pick an item.</p>}</section>
   </div>;
 }

@@ -2,11 +2,13 @@ package web
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"strconv"
 	"unicode/utf8"
 
+	"github.com/fernandoduro/myelin/internal/api"
 	"github.com/fernandoduro/myelin/internal/catalog"
 	"github.com/fernandoduro/myelin/internal/environment"
 )
@@ -200,4 +202,39 @@ func (s *Server) blob(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/octet-stream")
 	}
 	w.Write(body)
+}
+
+func (s *Server) refs(w http.ResponseWriter, r *http.Request) {
+	id, ok := idParam(w, r.PathValue("id"))
+	if !ok {
+		return
+	}
+	workspace, _ := strconv.ParseInt(r.URL.Query().Get("workspace"), 10, 64)
+	refs, err := s.Catalog.Refs(id, workspace)
+	if err != nil {
+		catalogError(w, err)
+		return
+	}
+	writeJSON(w, refs)
+}
+
+func (s *Server) refOverride(w http.ResponseWriter, r *http.Request) {
+	id, ok := idParam(w, r.PathValue("id"))
+	if !ok {
+		return
+	}
+	var o api.RefOverride
+	if err := json.NewDecoder(r.Body).Decode(&o); err != nil {
+		http.Error(w, "bad override", http.StatusBadRequest)
+		return
+	}
+	if err := s.Catalog.SetRefOverride(id, o.TargetKey, o.Verdict); err != nil {
+		if errors.Is(err, catalog.ErrBadVerdict) {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		catalogError(w, err)
+		return
+	}
+	s.refs(w, r)
 }

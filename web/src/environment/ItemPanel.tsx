@@ -4,10 +4,12 @@ import { useApi } from '../api/client';
 import { shortSha } from '../format';
 import { ActionDialog } from './ActionDialog';
 import { request } from './actions';
+import { DependencyDialog } from './DependencyDialog';
 import { DiffView } from './DiffView';
+import { RefsSection } from './RefsSection';
 import { stateLabel } from './state';
 
-export function ItemPanel({ itemId, workspaces, onChanged }: { itemId: number; workspaces: Workspace[]; onChanged: () => void }) {
+export function ItemPanel({ itemId, workspaces, onChanged, onSelect }: { itemId: number; workspaces: Workspace[]; onChanged: () => void; onSelect?: (id: number) => void }) {
   const api = useApi();
   const [detail, setDetail] = useState<ItemDetail | null>(null);
   const [error, setError] = useState('');
@@ -16,6 +18,7 @@ export function ItemPanel({ itemId, workspaces, onChanged }: { itemId: number; w
   const [diff, setDiff] = useState<Diff | null>(null);
   const [opened, setOpened] = useState<{ path: string; text: string } | null>(null);
   const [pending, setPending] = useState<ActionRequest | null>(null);
+  const [placing, setPlacing] = useState<ActionRequest | null>(null);
   const [reloads, setReloads] = useState(0);
   useEffect(() => {
     let live = true;
@@ -33,21 +36,24 @@ export function ItemPanel({ itemId, workspaces, onChanged }: { itemId: number; w
   if (!detail) return <p className="muted">Loading item…</p>;
   return <article className="item-panel"><h2>{detail.Item.Name}</h2>{detail.Item.Description && <p>{detail.Item.Description}</p>}<p className="muted">{detail.Item.Tools.join(' + ')}</p>{error && <p role="alert">{error}</p>}
     {pending && <ActionDialog request={pending} onClose={closeDialog} />}
+    {placing && <DependencyDialog itemId={placing.ItemID} name={detail.Item.Name} workspaceId={placing.WorkspaceID} tools={placing.Tools}
+      onPlain={() => { setPending(placing); setPlacing(null); }} onClose={applied => { setPlacing(null); closeDialog(applied); }} />}
     {['skill', 'hook', 'plugin', 'memory', 'rule'].includes(detail.Item.Kind)
-      ? <SkillActions detail={detail} workspaces={workspaces} onAction={setPending} />
+      ? <SkillActions detail={detail} workspaces={workspaces} onAction={setPending} onPlace={setPlacing} />
       : <p className="muted">Actions for {detail.Item.Kind}s arrive in a later phase.</p>}
     <ExclusionSection detail={detail} workspaces={workspaces} onAction={setPending} />
     <h3>Versions</h3>{detail.Versions.map(v => <section className="version" key={v.ID}><h4>{shortSha(v.Digest)} · {v.CreatedAt.slice(0, 10)}</h4>{v.Notes.map((note, i) => <p key={i}>{note}</p>)}<ul>{v.Origins.map((origin, i) => <li key={i}>{origin.SourceLabel} · {origin.Path}</li>)}</ul><ul>{v.Files.map(file => <li key={file.Path}><button className="text-button" disabled={file.Absent || Boolean(file.Link) || !file.SHA} onClick={() => void open(file.Path, file.SHA)}>{file.Path}</button> <span className="muted">{file.Mode.toString(8)}{file.Link && ` · link → ${file.Link}`}{file.Absent && ' · content not stored'}{file.Redacted.length > 0 && ` · redacted: ${file.Redacted.join(', ')}`}</span></li>)}</ul></section>)}
     {opened && <section><h4>{opened.path}</h4><pre>{opened.text}</pre></section>}
     {detail.Versions.length >= 2 && <section className="compare"><h3>Compare versions</h3><label>Left<select value={left} onChange={e => setLeft(Number(e.target.value))}>{detail.Versions.map(v => <option key={v.ID} value={v.ID}>{shortSha(v.Digest)}</option>)}</select></label><label>Right<select value={right} onChange={e => setRight(Number(e.target.value))}>{detail.Versions.map(v => <option key={v.ID} value={v.ID}>{shortSha(v.Digest)}</option>)}</select></label><button disabled={!left || !right || left === right} onClick={() => void compare()}>Compare</button>{diff && <DiffView diff={diff} />}</section>}
     <h3>Found in</h3><ul>{detail.FoundIn.map((found, i) => <li key={i}>{found.Workspace} · {found.State} · {found.Paths.join(', ')}</li>)}</ul>
+    {['skill', 'plugin', 'rule'].includes(detail.Item.Kind) && <RefsSection itemId={detail.Item.ID} onSelect={id => onSelect?.(id)} onOpen={file => { const f = detail.Versions[0]?.Files.find(x => x.Path === file); if (f?.SHA) void open(f.Path, f.SHA); }} />}
     {detail.Bindings.length > 0 && <><h3>Runs on</h3><ul>{detail.Bindings.map((binding, i) => <li key={i}>{binding.Tool} · {binding.Event} · {binding.Matcher} · {binding.Config}</li>)}</ul></>}
   </article>;
 }
 
 const sourceStates: Record<string, string> = { newer: 'newer than the catalog', same: 'matches the catalog', missing: 'missing', older: 'matches an earlier catalog version' };
 
-function SkillActions({ detail, workspaces, onAction }: { detail: ItemDetail; workspaces: Workspace[]; onAction: (r: ActionRequest) => void }) {
+function SkillActions({ detail, workspaces, onAction, onPlace }: { detail: ItemDetail; workspaces: Workspace[]; onAction: (r: ActionRequest) => void; onPlace: (r: ActionRequest) => void }) {
   const projects = workspaces.filter(w => !w.Global);
   const [tools, setTools] = useState<string[]>(detail.Item.Tools);
   const [project, setProject] = useState(projects[0]?.ID || 0);
@@ -72,7 +78,7 @@ function SkillActions({ detail, workspaces, onAction }: { detail: ItemDetail; wo
         {unsupported.map(c => <Unsupported key={c.Tool} cell={c} />)}</fieldset>
       <button disabled={tools.length === 0} onClick={() => onAction(request('make_global', { ItemID, Tools: tools }))}>Make global</button></>}
       {projectable && <><label>Project<select value={project} onChange={e => setProject(Number(e.target.value))}>{projects.map(w => <option key={w.ID} value={w.ID}>{w.Name}</option>)}</select></label>
-      <button disabled={tools.length === 0 || !project} onClick={() => onAction(request('add_to_project', { ItemID, WorkspaceID: project, Tools: tools }))}>Add to project</button></>}
+      <button disabled={tools.length === 0 || !project} onClick={() => (memory ? onAction : onPlace)(request('add_to_project', { ItemID, WorkspaceID: project, Tools: tools }))}>Add to project</button></>}
     </section>
   </>;
 }

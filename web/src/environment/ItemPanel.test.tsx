@@ -151,3 +151,17 @@ test('a memory offers Add to project only, for Claude', async () => {
   expect(screen.queryByRole('textbox', { name: /Edit location/ })).toBeNull();
   expect(screen.queryByRole('checkbox', { name: 'Claude' })).toBeNull();
 });
+
+test('adding a skill with unplaced dependencies opens the dependency dialog', async () => {
+  const action = vi.fn().mockResolvedValue({ ...dryRun, DryRun: false });
+  const uses = [{ ItemID: 8, Key: 'skill:triage', Name: 'triage', Kind: 'skill', Tools: ['Claude'], Forms: ['slash'], Evidence: 'SKILL.md:3', Manual: false, Placed: false }];
+  const refs = vi.fn().mockResolvedValue({ Uses: uses, UsedBy: [], Dropped: [], External: [] });
+  const api = { ...stubApi, item: vi.fn().mockResolvedValue({ ...detail('skill'), Placements: [] }), refs, catalogItems: vi.fn().mockResolvedValue([]), action };
+  render(<ApiContext.Provider value={api}><ItemPanel itemId={7} workspaces={workspaces} onChanged={() => {}} /></ApiContext.Provider>);
+  await userEvent.click(await screen.findByRole('button', { name: 'Add to project' }));
+  expect(refs).toHaveBeenLastCalledWith(7, 2);
+  const dialog = await screen.findByRole('dialog', { name: 'Add release-notes to project' });
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Add release-notes and 1 dependency' }));
+  expect(action).toHaveBeenCalledTimes(2);
+  expect(action).toHaveBeenLastCalledWith(expect.objectContaining({ Action: 'add_to_project', ItemID: 8, WorkspaceID: 2, Tools: ['Claude'] }));
+});
