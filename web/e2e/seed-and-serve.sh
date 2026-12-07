@@ -12,6 +12,7 @@ esac
 cleanup() { [[ -n ${server:-} ]] && kill "$server" 2>/dev/null || true; rm -rf -- "$tmp" "$edit"; }
 trap cleanup EXIT INT TERM
 
+make -C "$repo" --no-print-directory inventory
 go build -o "$tmp/myelin" "$repo/cmd/myelin"
 cp -r "$repo/testdata/e2e/home" "$tmp/home"
 home=$tmp/home

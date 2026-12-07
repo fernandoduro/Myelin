@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react';
-import type { ActionRequest, ActionResult, BackupRun, CatalogItem, Decision, DeleteSession, Diff, Groups, ItemDetail, SessionDetail, Source, Suggestions, Workspace, WorkspaceItem } from './types';
+import type { ActionRequest, ActionResult, BackupRun, CatalogItem, Decision, DeleteSession, Diff, Groups, InventoryTarget, ItemDetail, ScanRequest, ScanResult, SessionDetail, Source, Suggestions, Workspace, WorkspaceItem } from './types';
 
 export type CatalogQuery = { kind: string; tool: string; origin: number };
 
@@ -18,6 +18,9 @@ export interface ApiClient {
   blobText(sha: string): Promise<string>;
   action(req: ActionRequest): Promise<ActionResult>;
   backups(): Promise<BackupRun[]>;
+  inventoryTargets(): Promise<InventoryTarget[]>;
+  scanMachine(req: ScanRequest): Promise<ScanResult[]>;
+  importInventory(file: File): Promise<ScanResult>;
 }
 
 async function read<T>(url: string, init?: RequestInit): Promise<T> {
@@ -67,6 +70,17 @@ export const http: ApiClient = {
     body: JSON.stringify(req),
   }),
   backups: () => read<BackupRun[]>('/api/backups'),
+  inventoryTargets: () => read<InventoryTarget[]>('/api/inventory/targets'),
+  scanMachine: (req) => read<ScanResult[]>('/api/catalog/scan', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(req),
+  }),
+  importInventory: (file) => read<ScanResult>(`/api/catalog/import?name=${encodeURIComponent(file.name)}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: file,
+  }),
 };
 
 export const ApiContext = createContext<ApiClient>(http);

@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/fernandoduro/myelin/agent-inventory/scan"
+	"github.com/fernandoduro/myelin/internal/api"
 	"github.com/fernandoduro/myelin/internal/catalog"
 	"github.com/fernandoduro/myelin/internal/ingest"
 	"github.com/fernandoduro/myelin/internal/store"
@@ -32,17 +33,69 @@ func (m *multi) Set(value string) error {
 }
 
 func catalogMain(args []string, home, dataHome string) error {
-	host, err := os.Hostname()
+	env, err := newCatalogEnv(home, dataHome)
 	if err != nil {
 		return err
 	}
+	return runCatalog(args, env)
+}
+
+func newCatalogEnv(home, dataHome string) (catalogEnv, error) {
+	host, err := os.Hostname()
+	if err != nil {
+		return catalogEnv{}, err
+	}
 	codexHome := envOr("CODEX_HOME", filepath.Join(home, ".codex"))
-	return runCatalog(args, catalogEnv{
+	return catalogEnv{
 		Home: home, DataDir: filepath.Join(dataHome, "myelin"), Host: host, CodexHome: codexHome, Out: os.Stdout,
 		Scan: scan.Config{ClaudeHome: envOr("CLAUDE_CONFIG_DIR", filepath.Join(home, ".claude")), CodexHome: codexHome,
 			CursorHome: filepath.Join(home, ".cursor"), HermesHome: envOr("HERMES_HOME", defaultHermesHome(home, dataHome)), SharedHome: filepath.Join(home, ".agents")},
 		CursorUserDirs: scan.CursorUserDirs(home),
-	})
+	}, nil
+}
+
+type machineScan struct {
+	Roots, Workspaces      []string
+	Depth                  int
+	NoSessions, NoSetRepos bool
+}
+
+// scanMachine reports this machine first, then the set-repo branches unless NoSetRepos.
+func scanMachine(st *store.Store, c *catalog.Catalog, env catalogEnv, o machineScan) ([]ingest.Report, error) {
+	cfg := env.Scan
+	if !o.NoSessions {
+		sessions, err := st.Sessions()
+		if err != nil {
+			return nil, err
+		}
+		for _, session := range sessions {
+			if session.Cwd != "" {
+				cfg.Workspaces = append(cfg.Workspaces, session.Cwd)
+			}
+		}
+		cfg.Workspaces = append(cfg.Workspaces, scan.CursorWorkspaces(cfg.CursorHome, env.CursorUserDirs)...)
+	}
+	for _, root := range o.Roots {
+		cfg.Workspaces = append(cfg.Workspaces, scan.ScanRepos(absolute(root), o.Depth)...)
+	}
+	for _, dir := range o.Workspaces {
+		cfg.Workspaces = append(cfg.Workspaces, absolute(dir))
+	}
+	slices.Sort(cfg.Workspaces)
+	cfg.Workspaces = slices.Compact(cfg.Workspaces)
+	report, err := ingest.Scan(c, ingest.LocalConfig{Scan: cfg, Host: env.Host})
+	if err != nil {
+		return nil, err
+	}
+	reports := []ingest.Report{report}
+	if !o.NoSetRepos {
+		branches, err := ingest.Branches(c, ingest.DefaultSetRepos(env.Home, env.CodexHome), env.Host)
+		if err != nil {
+			return reports, err
+		}
+		reports = append(reports, branches)
+	}
+	return reports, nil
 }
 
 func runCatalog(args []string, env catalogEnv) error {
@@ -106,38 +159,12 @@ func runCatalog(args []string, env catalogEnv) error {
 	case "export":
 		return exportCatalog(c, fs.Arg(0), env.Host, env.Out)
 	case "scan":
-		cfg := env.Scan
-		if !*noSessions {
-			sessions, err := st.Sessions()
-			if err != nil {
-				return err
-			}
-			for _, session := range sessions {
-				if session.Cwd != "" {
-					cfg.Workspaces = append(cfg.Workspaces, session.Cwd)
-				}
-			}
-			cfg.Workspaces = append(cfg.Workspaces, scan.CursorWorkspaces(cfg.CursorHome, env.CursorUserDirs)...)
+		reports, err := scanMachine(st, c, env, machineScan{Roots: scanRoots, Workspaces: workspaces, Depth: *depth, NoSessions: *noSessions, NoSetRepos: *noSetRepos})
+		for i, report := range reports {
+			report.Write(env.Out, []string{"this machine", "set-repo branches"}[i])
 		}
-		for _, root := range scanRoots {
-			cfg.Workspaces = append(cfg.Workspaces, scan.ScanRepos(absolute(root), *depth)...)
-		}
-		for _, dir := range workspaces {
-			cfg.Workspaces = append(cfg.Workspaces, absolute(dir))
-		}
-		slices.Sort(cfg.Workspaces)
-		cfg.Workspaces = slices.Compact(cfg.Workspaces)
-		report, err := ingest.Scan(c, ingest.LocalConfig{Scan: cfg, Host: env.Host})
 		if err != nil {
 			return err
-		}
-		report.Write(env.Out, "this machine")
-		if !*noSetRepos {
-			branches, err := ingest.Branches(c, ingest.DefaultSetRepos(env.Home, env.CodexHome), env.Host)
-			if err != nil {
-				return err
-			}
-			branches.Write(env.Out, "set-repo branches")
 		}
 	case "import":
 		report, err := ingest.Import(c, fs.Args()[0])
@@ -206,4 +233,26 @@ func showItem(c *catalog.Catalog, arg string, w io.Writer) error {
 		}
 	}
 	return nil
+}
+
+func scanResults(st *store.Store, c *catalog.Catalog, env catalogEnv, req api.ScanRequest) ([]api.ScanResult, error) {
+	o := machineScan{Depth: 4}
+	if req.ScanRoot != "" {
+		if !filepath.IsAbs(req.ScanRoot) {
+			return nil, fmt.Errorf("folder to scan must be an absolute path: %q", req.ScanRoot)
+		}
+		if info, err := os.Stat(req.ScanRoot); err != nil || !info.IsDir() {
+			return nil, fmt.Errorf("folder to scan is not a folder: %q", req.ScanRoot)
+		}
+		o.Roots = []string{req.ScanRoot}
+	}
+	reports, err := scanMachine(st, c, env, o)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]api.ScanResult, 0, len(reports))
+	for i, report := range reports {
+		out = append(out, report.Result([]string{"this machine", "set-repo branches"}[i]))
+	}
+	return out, nil
 }

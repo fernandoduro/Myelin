@@ -3,6 +3,7 @@ package ingest
 import (
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path"
@@ -13,23 +14,30 @@ import (
 	"github.com/fernandoduro/myelin/internal/catalog"
 )
 
+var ErrBadInventory = errors.New("not an agent-inventory file")
+
 func Import(c *catalog.Catalog, file string) (Report, error) {
 	body, err := os.ReadFile(file)
 	if err != nil {
 		return Report{}, err
 	}
-	var snapshot scan.Snapshot
-	if err := json.Unmarshal(body, &snapshot); err != nil {
-		return Report{}, err
-	}
-	if snapshot.Schema != "agent-inventory/1" && snapshot.Schema != scan.Schema {
-		return Report{}, fmt.Errorf("unsupported inventory schema %q", snapshot.Schema)
-	}
 	abs, err := filepath.Abs(file)
 	if err != nil {
 		return Report{}, err
 	}
-	src, err := c.AddSource(catalog.Source{Kind: "import", Label: snapshot.User + "@" + snapshot.Host, Host: snapshot.Host, User: snapshot.User, Path: abs})
+	return ImportBytes(c, body, abs)
+}
+
+// ImportBytes imports an inventory read elsewhere; origin is recorded as the source path.
+func ImportBytes(c *catalog.Catalog, body []byte, origin string) (Report, error) {
+	var snapshot scan.Snapshot
+	if err := json.Unmarshal(body, &snapshot); err != nil {
+		return Report{}, fmt.Errorf("%w: %v", ErrBadInventory, err)
+	}
+	if snapshot.Schema != "agent-inventory/1" && snapshot.Schema != scan.Schema {
+		return Report{}, fmt.Errorf("%w: unsupported schema %q", ErrBadInventory, snapshot.Schema)
+	}
+	src, err := c.AddSource(catalog.Source{Kind: "import", Label: snapshot.User + "@" + snapshot.Host, Host: snapshot.Host, User: snapshot.User, Path: origin})
 	if err != nil {
 		return Report{}, err
 	}

@@ -2,7 +2,7 @@
 
 Maps every skill, rule, memory and hook that Claude Code, Codex, Cursor and Hermes load on a machine into one JSON file, so inventories from several machines or developers can be compared and merged. Read-only: it never changes the files it maps.
 
-Import its output into myelin with `myelin catalog import FILE.json`. The catalog keeps content versions and source information; it does not activate or copy imported files into agent configuration.
+Download it for any system from myelin's **Scan a machine** button, and import its output there or with `myelin catalog import FILE.json`. The catalog keeps content versions and source information; it does not activate or copy imported files into agent configuration.
 
     go run .                          # from this folder; writes agent-inventory-<host>-<date>.json
     go build -o agent-inventory .     # or build once and copy the static binary

@@ -24,8 +24,8 @@ myelin edits the files your agents load, so it is built to be safe to point at a
 
 Requires Go 1.26+. Node is only needed to rebuild the web UI, because the built assets are committed.
 
-    go build -o myelin ./cmd/myelin    # uses the committed web assets
-    make build                          # rebuilds the web UI (Node), then the binary
+    go build -o myelin ./cmd/myelin    # uses the committed web assets; no scanner downloads
+    make build                          # rebuilds the web UI (Node), the scanner downloads, then the binary
     make test                           # Go tests for both modules, then the UI tests
 
 ## Quick start
@@ -44,6 +44,15 @@ Sessions are grouped by piece of work. Each group shows token totals by provider
 A session's **Delete…** button removes it from myelin and keeps it out of later sweeps, without touching its transcript. With a second confirmation, it can also delete the transcript: the JSONL file for Claude Code or Codex, only when the file lies inside that tool's own folder and holds no other session, or the Hermes session through `hermes sessions delete`, which may also delete its delegated child sessions.
 
 Groups sort by most recent activity, or by most tokens. Token counts are usage as recorded by each tool, deduplicated per API request. They are not a bill.
+
+## Scan a machine
+
+The **Scan a machine** button in the top bar fills the catalog from this machine or another one.
+
+- **This machine** runs the same scan as `myelin catalog scan`, optionally also reading every git repo under a folder you name.
+- **Another machine** downloads [`agent-inventory`](agent-inventory/README.md) for macOS (Apple Silicon or Intel), Linux (x64 or ARM) or Windows (x64), with the command to run it there. Import the JSON file it writes through the same dialog. Each result has a **Show in Catalog** button that opens the Catalog filtered to that machine.
+
+The downloads are built by `make build` and embedded in the binary, about 15 MB in all. A plain `go build` leaves them out, and the dialog says so. The programs are not signed: macOS needs the `xattr` step the dialog shows, and Windows may ask you to confirm with More info, then Run anyway.
 
 ## Environment
 

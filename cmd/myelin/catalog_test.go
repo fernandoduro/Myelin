@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/fernandoduro/myelin/agent-inventory/scan"
+	"github.com/fernandoduro/myelin/internal/api"
 )
 
 func TestCatalogScanImportStatus(t *testing.T) {
@@ -46,5 +47,15 @@ func TestCatalogScanImportStatus(t *testing.T) {
 	}
 	if err := runCatalog([]string{"import"}, env); err == nil {
 		t.Fatal("import without a file accepted")
+	}
+}
+
+func TestScanResultsRefusesARelativeOrMissingFolder(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "file")
+	os.WriteFile(file, nil, 0o644)
+	for _, root := range []string{"repos", file, filepath.Join(t.TempDir(), "missing")} {
+		if _, err := scanResults(nil, nil, catalogEnv{}, api.ScanRequest{ScanRoot: root}); err == nil || !strings.Contains(err.Error(), "folder to scan") {
+			t.Fatalf("%s: err=%v", root, err)
+		}
 	}
 }

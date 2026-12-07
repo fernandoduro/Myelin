@@ -17,3 +17,11 @@ test('the Catalog tab has its own route', async () => {
   render(<App />);
   expect(screen.getByRole('button', { name: 'Catalog' })).toHaveAttribute('aria-current', 'page');
 });
+
+test('a catalog link carries its origin filter', async () => {
+  const { originFromHash } = await import('./App');
+  expect(originFromHash('#/catalog?origin=12')).toBe(12);
+  expect(originFromHash('#/catalog')).toBe(0);
+  expect(originFromHash('#/catalog?origin=-1')).toBe(0);
+  expect(originFromHash('#/environment?origin=3')).toBe(0);
+});
