@@ -34,12 +34,19 @@ func printUsage(st *store.Store, c *catalog.Catalog, o usageOptions, out io.Writ
 		}
 		since = now().AddDate(0, 0, -o.Days)
 	}
-	workspaces, err := c.Workspaces()
-	if err != nil {
-		return err
-	}
 	var wsID int64
-	if o.Workspace != "" {
+	var err error
+	switch o.Workspace {
+	case "":
+	case "global":
+		if wsID, err = c.GlobalWorkspace(); err != nil {
+			return err
+		}
+	default:
+		workspaces, err := c.Workspaces()
+		if err != nil {
+			return err
+		}
 		if wsID, err = usageWorkspace(workspaces, o.Workspace); err != nil {
 			return err
 		}
@@ -100,7 +107,7 @@ func usageWorkspace(workspaces []api.Workspace, arg string) (int64, error) {
 		clean = abs
 	}
 	for _, w := range workspaces {
-		if arg == "global" && w.Global || numErr == nil && w.ID == id {
+		if numErr == nil && w.ID == id {
 			return w.ID, nil
 		}
 		for _, p := range w.Paths {
