@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"appraisal/internal/model"
+	"github.com/fernandoduro/myelin/internal/model"
 )
 
 func TestNormalizeRemote(t *testing.T) {

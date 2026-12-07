@@ -10,20 +10,20 @@ import (
 	"strings"
 	"time"
 
-	"appraisal/internal/card"
-	"appraisal/internal/group"
-	"appraisal/internal/link"
-	"appraisal/internal/model"
-	"appraisal/internal/scope"
-	"appraisal/internal/source/claude"
-	"appraisal/internal/source/codex"
-	"appraisal/internal/source/hermes"
-	"appraisal/internal/store"
+	"github.com/fernandoduro/myelin/internal/card"
+	"github.com/fernandoduro/myelin/internal/group"
+	"github.com/fernandoduro/myelin/internal/link"
+	"github.com/fernandoduro/myelin/internal/model"
+	"github.com/fernandoduro/myelin/internal/scope"
+	"github.com/fernandoduro/myelin/internal/source/claude"
+	"github.com/fernandoduro/myelin/internal/source/codex"
+	"github.com/fernandoduro/myelin/internal/source/hermes"
+	"github.com/fernandoduro/myelin/internal/store"
 )
 
 type Config struct {
 	ClaudeProjects, CodexHome, HermesHome, VaultRoot, Home string
-	Exclude                                                []string
+	ClaudeArchives, Exclude                                []string
 	Judge                                                  link.Judge
 	MaxJudgments                                           int
 	Threshold                                              float64
@@ -69,6 +69,7 @@ func ingest(st *store.Store, cfg Config, rep *Report) error {
 	if err != nil {
 		return err
 	}
+	claudeFiles = append(claudeFiles, archived(claudeFiles, cfg.ClaudeArchives)...)
 	for _, p := range claudeFiles {
 		p := p
 		fileJob(st, cfg, rep, p, "claude", claude.ParserVersion, func() ([]model.Session, int, error) {
@@ -100,6 +101,24 @@ func ingest(st *store.Store, cfg Config, rep *Report) error {
 		})
 	}
 	return nil
+}
+
+func archived(live, roots []string) []string {
+	seen := map[string]bool{}
+	for _, p := range live {
+		seen[claude.SessionID(p)] = true
+	}
+	var out []string
+	for _, root := range roots {
+		files, _ := claude.Discover(root)
+		for _, p := range files {
+			if id := claude.SessionID(p); !seen[id] {
+				seen[id] = true
+				out = append(out, p)
+			}
+		}
+	}
+	return out
 }
 
 func fileJob(st *store.Store, cfg Config, rep *Report, path, provider string, pv int, parse parseFn) {
@@ -306,7 +325,7 @@ func Status(st *store.Store, threshold float64, w io.Writer) error {
 	if err != nil {
 		return err
 	}
-	fmt.Fprintf(w, "JEV      %d judgments, %d input tokens (appraisal overhead)\n", calls, jtok)
+	fmt.Fprintf(w, "JEV      %d judgments, %d input tokens (myelin overhead)\n", calls, jtok)
 	fmt.Fprintf(w, "decisions %d, %d stale\n", len(in.Decisions), len(stale))
 	return nil
 }

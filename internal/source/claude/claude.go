@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"appraisal/internal/model"
-	"appraisal/internal/signals"
+	"github.com/fernandoduro/myelin/internal/model"
+	"github.com/fernandoduro/myelin/internal/signals"
 )
 
 const ParserVersion = 1
@@ -107,6 +107,8 @@ func ParseFile(path string) (model.Session, int, error) {
 	p.finishUsage()
 	return p.s, p.skipped, nil
 }
+
+func SessionID(path string) string { id, _ := ids(path); return id }
 
 func ids(path string) (id, parent string) {
 	base := strings.TrimSuffix(filepath.Base(path), ".jsonl")

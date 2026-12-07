@@ -3,16 +3,46 @@ package web
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 
-	"appraisal/internal/model"
-	"appraisal/internal/source/hermes"
+	"github.com/fernandoduro/myelin/internal/api"
+	"github.com/fernandoduro/myelin/internal/model"
+	"github.com/fernandoduro/myelin/internal/source/hermes"
 )
+
+func (s *Server) delete(w http.ResponseWriter, r *http.Request) {
+	if !sameOriginJSON(w, r) {
+		return
+	}
+	var req api.DeleteSession
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBody))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&req); err != nil || req.ID == "" {
+		http.Error(w, "bad JSON", http.StatusBadRequest)
+		return
+	}
+	if err := s.deleteSession(r.Context(), req.ID, req.DeleteTranscript); err != nil {
+		switch {
+		case errors.Is(err, sql.ErrNoRows):
+			http.NotFound(w, r)
+		case errors.Is(err, errSharedSource):
+			http.Error(w, err.Error(), http.StatusConflict)
+		case errors.Is(err, errTranscriptUnavailable):
+			http.Error(w, err.Error(), http.StatusBadRequest)
+		default:
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+		}
+		return
+	}
+	s.groups(w, r)
+}
 
 func (s *Server) deleteSession(ctx context.Context, id string, transcript bool) error {
 	ss, err := s.Store.Session(id)
@@ -133,7 +163,7 @@ func (s *Server) deleteHermes(ctx context.Context, ss model.Session) error {
 		if deleteErr != nil {
 			return deleteErr
 		}
-		return fmt.Errorf("Hermes deleted the source session, but Appraisal could not refresh it: %w", err)
+		return fmt.Errorf("Hermes deleted the source session, but myelin could not refresh it: %w", err)
 	}
 	present := make(map[string]bool, len(after))
 	for _, row := range after {
@@ -162,5 +192,3 @@ func deleteHermesCLI(ctx context.Context, profile, id string) error {
 	}
 	return nil
 }
-
-func isMissingSession(err error) bool { return errors.Is(err, sql.ErrNoRows) }
