@@ -11,11 +11,11 @@ export function matches(item: CatalogItem, text: string): boolean {
   return !needle || [item.Name, item.Description, item.Key].some(field => field.toLowerCase().includes(needle));
 }
 
-export function CatalogView() {
+export function CatalogView({ origin = 0 }: { origin?: number }) {
   const api = useApi();
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [sources, setSources] = useState<Source[]>([]);
-  const [query, setQuery] = useState<CatalogQuery>({ kind: '', tool: '', origin: 0 });
+  const [query, setQuery] = useState<CatalogQuery>({ kind: '', tool: '', origin });
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState<ActivitySort>('recent');
   const [items, setItems] = useState<CatalogItem[]>([]);

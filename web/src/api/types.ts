@@ -311,3 +311,22 @@ export interface SuggestPick {
   Extra: boolean;
   Placed: boolean;
 }
+export interface InventoryTarget {
+  OS: string;
+  Arch: string;
+  Label: string;
+  File: string;
+  Available: boolean;
+}
+export interface ScanRequest {
+  ScanRoot: string;
+}
+export interface ScanResult {
+  SourceID: number /* int64 */;
+  Label: string;
+  Listed: number /* int */;
+  Ingested: number /* int */;
+  NewItems: number /* int */;
+  NewVersions: number /* int */;
+  Skipped: { [key: string]: number /* int */};
+}
