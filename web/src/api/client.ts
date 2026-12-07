@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react';
-import type { ActionRequest, ActionResult, BackupRun, CatalogItem, Decision, Diff, Groups, ItemDetail, SessionDetail, Source, Suggestions, Workspace, WorkspaceItem } from './types';
+import type { ActionRequest, ActionResult, BackupRun, CatalogItem, Decision, DeleteSession, Diff, Groups, ItemDetail, SessionDetail, Source, Suggestions, Workspace, WorkspaceItem } from './types';
 
 export type CatalogQuery = { kind: string; tool: string; origin: number };
 
@@ -7,6 +7,7 @@ export interface ApiClient {
   groups(): Promise<Groups>;
   session(id: string): Promise<SessionDetail>;
   decide(list: Decision[]): Promise<Groups>;
+  deleteSession(req: DeleteSession): Promise<Groups>;
   workspaces(): Promise<Workspace[]>;
   workspaceItems(id: number): Promise<WorkspaceItem[]>;
   suggestions(id: number): Promise<Suggestions>;
@@ -40,6 +41,11 @@ export const http: ApiClient = {
     }
     return groups!;
   },
+  deleteSession: (req) => read<Groups>('/api/sessions/delete', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(req),
+  }),
   workspaces: () => read<Workspace[]>('/api/workspaces'),
   workspaceItems: (id) => read<WorkspaceItem[]>(`/api/workspaces/${id}/items`),
   suggestions: (id) => read<Suggestions>(`/api/workspaces/${id}/suggestions`),
