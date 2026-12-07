@@ -85,3 +85,48 @@ func TestCatalogRoutes(t *testing.T) {
 		t.Fatalf("no catalog: %d", response.Code)
 	}
 }
+
+func TestRefRoutes(t *testing.T) {
+	st, err := store.Open(filepath.Join(t.TempDir(), "a.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { st.Close() })
+	c, err := catalog.Open(st.DB())
+	if err != nil {
+		t.Fatal(err)
+	}
+	src, err := c.AddSource(catalog.Source{Kind: "scan", Label: "this machine"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var a catalog.Ref
+	for name, body := range map[string]string{"a": "Run /b-skill", "b-skill": "# b"} {
+		ref, err := c.PutVersion(catalog.NewVersion{Key: "skill:" + name, Kind: "skill", Name: name, Tools: []string{"Claude"}, Files: []catalog.File{{Path: "SKILL.md", Content: []byte(body)}}, Origin: catalog.Origin{SourceID: src, Path: "/s/" + name + "/SKILL.md"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if name == "a" {
+			a = ref
+		}
+	}
+	h := (&Server{Store: st, Threshold: 0.85, Catalog: c}).Handler()
+	base := "/api/items/" + strconv.FormatInt(a.ItemID, 10) + "/refs"
+	var r api.ItemRefs
+	w := do(t, h, httptest.NewRequest("GET", base, nil))
+	if err := json.Unmarshal(w.Body.Bytes(), &r); err != nil || w.Code != 200 || len(r.Uses) != 1 || r.Uses[0].Name != "b-skill" {
+		t.Fatalf("refs: %d %s err=%v", w.Code, w.Body.String(), err)
+	}
+	w = do(t, h, httptest.NewRequest("POST", base+"/override", strings.NewReader(`{"TargetKey":"skill:b-skill","Verdict":"drop"}`)))
+	if err := json.Unmarshal(w.Body.Bytes(), &r); err != nil || w.Code != 200 || len(r.Uses) != 0 || len(r.Dropped) != 1 {
+		t.Fatalf("override: %d %s err=%v", w.Code, w.Body.String(), err)
+	}
+	for body, code := range map[string]int{`{"TargetKey":"skill:b-skill","Verdict":"maybe"}`: 400, `{"TargetKey":"skill:nope","Verdict":"add"}`: 404, `not json`: 400} {
+		if w := do(t, h, httptest.NewRequest("POST", base+"/override", strings.NewReader(body))); w.Code != code {
+			t.Errorf("%s: %d, want %d", body, w.Code, code)
+		}
+	}
+	if w := do(t, h, httptest.NewRequest("GET", "/api/items/999/refs", nil)); w.Code != 404 {
+		t.Errorf("unknown item: %d", w.Code)
+	}
+}

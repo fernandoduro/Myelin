@@ -330,3 +330,30 @@ export interface ScanResult {
   NewVersions: number /* int */;
   Skipped: { [key: string]: number /* int */};
 }
+export interface ItemRefs {
+  Uses: RefEdge[];
+  UsedBy: RefEdge[];
+  Dropped: RefEdge[];
+  External: ExternalRef[];
+}
+export interface RefEdge {
+  ItemID: number /* int64 */;
+  Key: string;
+  Name: string;
+  Kind: string;
+  Tools: string[];
+  Forms: string[];
+  Evidence: string;
+  Manual: boolean;
+  Placed: boolean;
+}
+export interface ExternalRef {
+  Text: string;
+  Kind: string;
+  Evidence: string;
+  Present?: boolean;
+}
+export interface RefOverride {
+  TargetKey: string;
+  Verdict: string;
+}

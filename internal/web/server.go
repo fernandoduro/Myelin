@@ -59,6 +59,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/sources", s.withCatalog(s.sources))
 	mux.HandleFunc("GET /api/items/{id}", s.withEnv(s.item))
 	mux.HandleFunc("GET /api/items/{id}/diff", s.withCatalog(s.diff))
+	mux.HandleFunc("GET /api/items/{id}/refs", s.withCatalog(s.refs))
+	mux.HandleFunc("POST /api/items/{id}/refs/override", s.withCatalog(s.refOverride))
 	mux.HandleFunc("GET /api/blobs/{sha}", s.withCatalog(s.blob))
 	mux.HandleFunc("GET /api/session", s.session)
 	mux.HandleFunc("POST /api/decisions", s.decide)

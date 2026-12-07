@@ -123,16 +123,16 @@ func runCatalog(args []string, env catalogEnv) error {
 	if err := fs.Parse(args[1:]); err != nil {
 		return err
 	}
-	if !slices.Contains([]string{"scan", "status", "import", "export", "list", "show"}, sub) {
+	if !slices.Contains([]string{"scan", "status", "import", "export", "list", "show", "refs"}, sub) {
 		return fmt.Errorf("unknown catalog command %q", sub)
 	}
 	if (sub == "import" || sub == "export") && len(fs.Args()) != 1 {
 		return fmt.Errorf("catalog %s needs one inventory file", sub)
 	}
-	if sub == "show" && len(fs.Args()) != 1 {
-		return fmt.Errorf("catalog show needs one item key or ID")
+	if (sub == "show" || sub == "refs") && len(fs.Args()) != 1 {
+		return fmt.Errorf("catalog %s needs one item key or ID", sub)
 	}
-	if sub != "import" && sub != "export" && sub != "show" && len(fs.Args()) != 0 {
+	if sub != "import" && sub != "export" && sub != "show" && sub != "refs" && len(fs.Args()) != 0 {
 		return fmt.Errorf("catalog %s takes no positional arguments", sub)
 	}
 	st, err := store.Open(filepath.Join(*data, "myelin.db"))
@@ -156,6 +156,8 @@ func runCatalog(args []string, env catalogEnv) error {
 		return nil
 	case "show":
 		return showItem(c, fs.Arg(0), env.Out)
+	case "refs":
+		return printRefs(c, fs.Arg(0), env.Out)
 	case "export":
 		return exportCatalog(c, fs.Arg(0), env.Host, env.Out)
 	case "scan":
@@ -255,4 +257,31 @@ func scanResults(st *store.Store, c *catalog.Catalog, env catalogEnv, req api.Sc
 		out = append(out, report.Result([]string{"this machine", "set-repo branches"}[i]))
 	}
 	return out, nil
+}
+
+func printRefs(c *catalog.Catalog, arg string, w io.Writer) error {
+	id, err := strconv.ParseInt(arg, 10, 64)
+	if err != nil {
+		if id, err = c.ItemIDByKey(arg); err != nil {
+			return fmt.Errorf("no item %q: %w", arg, err)
+		}
+	}
+	r, err := c.Refs(id, 0)
+	if err != nil {
+		return err
+	}
+	for _, section := range []struct {
+		title string
+		edges []api.RefEdge
+	}{{"uses", r.Uses}, {"used by", r.UsedBy}, {"dropped", r.Dropped}} {
+		fmt.Fprintln(w, section.title)
+		for _, e := range section.edges {
+			fmt.Fprintf(w, "  %-8s %-40s %s  %s\n", e.Kind, e.Name, strings.Join(e.Forms, ","), e.Evidence)
+		}
+	}
+	fmt.Fprintln(w, "external")
+	for _, e := range r.External {
+		fmt.Fprintf(w, "  %-8s %-40s %s\n", e.Kind, e.Text, e.Evidence)
+	}
+	return nil
 }
