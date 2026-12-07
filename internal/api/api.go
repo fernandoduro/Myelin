@@ -266,7 +266,7 @@ type WorkspaceUsage struct {
 }
 
 type ItemUsage struct {
-	ItemID int64
+	ItemID      int64
 	UsageCounts `tstype:",extends"`
 	ByWorkspace []ItemWorkspaceUsage
 }

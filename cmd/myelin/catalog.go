@@ -1,7 +1,6 @@
 package main
 
 import (
-	"time"
 	"flag"
 	"fmt"
 	"io"
@@ -10,6 +9,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/fernandoduro/myelin/agent-inventory/scan"
 	"github.com/fernandoduro/myelin/internal/api"
