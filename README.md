@@ -1,13 +1,40 @@
 # Myelin
 
-Myelin is the coating on nerve fibres that makes signals travel faster and cost less. The brain lays it down along the paths it actually uses. This tool does the same for AI coding agents.
+You probably run very different projects side by side: a Flutter app, its Go backend, a WordPress marketing site, a Laravel CRM. Over time you also collect skills, rules, hooks, memories and plugins for your AI coding agents. Most of them are global, so every project loads all of them: the Laravel skill shows up in the Flutter app, and a hook written for one repo gets in the way in another.
 
-**myelin** shows what your Claude Code, Codex, Cursor and Hermes sessions cost in tokens, per piece of work. It also controls which skills, rules, memories, hooks and plugins each workspace loads, so an agent carries only what helps the task in front of it.
+**myelin** gives you one place to see and control that, for Claude Code, Codex, Cursor and Hermes:
 
-- **Measure.** `myelin sweep` reads every local session, links the sessions that belong to the same piece of work (a resumed chat, a shared branch or PR, the same note), and totals their tokens per group. `myelin serve` opens a local page where you merge, split, nest and rename groups; totals recalculate on every edit.
-- **Rewire.** Every skill, rule, memory, hook and plugin goes into one catalog with its versions and origins. Activate an item globally or for one project, exclude a global item from a project, apply a saved profile to a new repo, or let `suggest` pick items from the project's stack. Nobody hand-edits settings files to switch things on or off.
+- **See** what each project actually loads, and what comes from Global.
+- **Catalog** every skill, rule, memory, hook and plugin, with its versions and where each came from.
+- **Control** it: turn an item on globally or for one project, keep a global item out of a project, or park it in the catalog, inactive, until you need it again.
+
+It also shows how many tokens each piece of work spent (Claude Code, Codex and Hermes sessions), and it can scan a teammate's machine so you can bring their skills into your catalog.
+
+Myelin is the coating on nerve fibres that makes signals travel faster and cost less. The brain lays it down along the paths it actually uses; this tool does the same for your agents.
+
+![A project in the Environment view: the Flutter, Laravel and WordPress skills are excluded from the Go API](docs/images/environment-project.png)
 
 Everything runs locally. The web UI binds to loopback only.
+
+## What it looks like
+
+The catalog keeps every version of an item, including one imported from a teammate's machine, and places it globally or in a project for the tools you pick:
+
+![A catalog item with three versions, active in Global for Claude and Codex](docs/images/catalog-item.png)
+
+Sessions are grouped by piece of work, with token totals per model:
+
+![The Sessions view: groups with token totals, one opened](docs/images/sessions.png)
+
+**Scan a machine** downloads a read-only scanner for macOS, Linux or Windows and imports the file it writes:
+
+![The Scan a machine dialog with the macOS download and the command to run](docs/images/scan-a-machine.png)
+
+The screenshots come from a demo machine with four made-up projects.
+
+## Adding another agent
+
+Support for a tool is spread over a few places: a session reader in `internal/source/<tool>` (Claude Code, Codex and Hermes have one; Cursor sessions are not read yet), its skill, rule and hook folders in `internal/locations/locations.json`, how its files are recognized in `internal/ingest/classify.go`, and the writers and per-project switches in `internal/environment` (`capabilities.go` lists which switches exist). Adding another agent means adding it to those. The repo is MIT-licensed: fork it and make it fit your setup.
 
 ## Safety model
 
