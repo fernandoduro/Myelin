@@ -11,7 +11,9 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/fernandoduro/myelin/internal/api"
 	"github.com/fernandoduro/myelin/internal/catalog"
+	"github.com/fernandoduro/myelin/internal/inventory"
 	"github.com/fernandoduro/myelin/internal/link"
 	"github.com/fernandoduro/myelin/internal/scope"
 	"github.com/fernandoduro/myelin/internal/store"
@@ -127,8 +129,16 @@ func main() {
 		if err != nil {
 			fatal(err)
 		}
+		catEnv, err := newCatalogEnv(home, xdgData)
+		if err != nil {
+			fatal(err)
+		}
+		catEnv.DataDir = *data
 		srv := &web.Server{Store: st, Threshold: *threshold, Catalog: cat, Env: env, TagsFile: tagsPath(home),
-			ClaudeRoot: claudeRoot, CodexRoot: codexHome, HermesHome: hermesHome}
+			ClaudeRoot: claudeRoot, CodexRoot: codexHome, HermesHome: hermesHome,
+			Inventory: inventory.Embedded(), ScanMachine: func(req api.ScanRequest) ([]api.ScanResult, error) {
+				return scanResults(st, cat, catEnv, req)
+			}}
 		fmt.Printf("http://%s\n", *addr)
 		if err := http.ListenAndServe(*addr, srv.Handler()); err != nil {
 			fatal(err)

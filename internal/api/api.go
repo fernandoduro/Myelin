@@ -235,3 +235,19 @@ type SuggestPick struct {
 	Tools                          []string
 	Extra, Placed                  bool
 }
+
+type InventoryTarget struct {
+	OS, Arch, Label, File string
+	Available             bool
+}
+
+type ScanRequest struct {
+	ScanRoot string
+}
+
+type ScanResult struct {
+	SourceID                                int64
+	Label                                   string
+	Listed, Ingested, NewItems, NewVersions int
+	Skipped                                 map[string]int
+}

@@ -16,6 +16,7 @@ import (
 	"github.com/fernandoduro/myelin/internal/catalog"
 	"github.com/fernandoduro/myelin/internal/environment"
 	"github.com/fernandoduro/myelin/internal/group"
+	"github.com/fernandoduro/myelin/internal/inventory"
 	"github.com/fernandoduro/myelin/internal/model"
 	"github.com/fernandoduro/myelin/internal/store"
 	"github.com/fernandoduro/myelin/internal/sweep"
@@ -36,6 +37,8 @@ type Server struct {
 	CodexRoot    string
 	HermesHome   string
 	DeleteHermes func(ctx context.Context, profile, id string) error
+	Inventory    inventory.Bundle
+	ScanMachine  func(api.ScanRequest) ([]api.ScanResult, error)
 }
 
 func (s *Server) Handler() http.Handler {
@@ -60,6 +63,10 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/session", s.session)
 	mux.HandleFunc("POST /api/decisions", s.decide)
 	mux.HandleFunc("POST /api/sessions/delete", s.delete)
+	mux.HandleFunc("GET /api/inventory/targets", s.inventoryTargets)
+	mux.HandleFunc("GET /api/inventory/{os}/{arch}", s.inventoryDownload)
+	mux.HandleFunc("POST /api/catalog/scan", s.withEnv(s.catalogScan))
+	mux.HandleFunc("POST /api/catalog/import", s.withEnv(s.catalogImport))
 	mux.HandleFunc("POST /api/actions", s.withEnv(s.actions))
 	mux.HandleFunc("GET /api/backups", s.withEnv(s.backups))
 	mux.HandleFunc("GET /api/capabilities", s.withEnv(s.capabilities))

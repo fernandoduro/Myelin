@@ -43,3 +43,13 @@ func (e *Env) lockActions() (func(), error) {
 		time.Sleep(step)
 	}
 }
+
+// Exclusive runs fn under the same lock as environment actions.
+func (e *Env) Exclusive(fn func() error) error {
+	unlock, err := e.lockActions()
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	return fn()
+}

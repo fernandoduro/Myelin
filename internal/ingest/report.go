@@ -6,6 +6,7 @@ import (
 	"maps"
 	"slices"
 
+	"github.com/fernandoduro/myelin/internal/api"
 	"github.com/fernandoduro/myelin/internal/catalog"
 )
 
@@ -13,6 +14,18 @@ type Report struct {
 	SourceIDs                                                     []int64
 	Listed, Ingested, NewItems, NewVersions, Builtin, InlineHooks int
 	Skipped                                                       map[string]int
+}
+
+func (r Report) Result(label string) api.ScanResult {
+	var id int64
+	if len(r.SourceIDs) > 0 {
+		id = r.SourceIDs[0]
+	}
+	skipped := r.Skipped
+	if skipped == nil {
+		skipped = map[string]int{}
+	}
+	return api.ScanResult{SourceID: id, Label: label, Listed: r.Listed, Ingested: r.Ingested, NewItems: r.NewItems, NewVersions: r.NewVersions, Skipped: skipped}
 }
 
 func newReport() Report { return Report{Skipped: map[string]int{}} }
