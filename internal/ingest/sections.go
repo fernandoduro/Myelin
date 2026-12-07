@@ -7,7 +7,7 @@ import (
 	"regexp"
 	"strings"
 
-	"appraisal/internal/catalog"
+	"github.com/fernandoduro/myelin/internal/catalog"
 )
 
 type section struct {

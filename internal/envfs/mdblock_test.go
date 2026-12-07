@@ -16,8 +16,8 @@ func block(t *testing.T, key, body, eol string) []byte {
 }
 
 func TestParseBlocksFindsSpans(t *testing.T) {
-	a := "<!-- appraisal:item rule:FIX.md#a -->\n# Fixture A\nUse tabs.\n<!-- /appraisal:item -->\n"
-	b := "<!-- appraisal:item rule:runtime/x.md -->\nNote.\n<!-- /appraisal:item -->\n"
+	a := "<!-- myelin:item rule:FIX.md#a -->\n# Fixture A\nUse tabs.\n<!-- /myelin:item -->\n"
+	b := "<!-- myelin:item rule:runtime/x.md -->\nNote.\n<!-- /myelin:item -->\n"
 	text := "# My notes\n\n" + a + "between\n" + b
 	doc, err := ParseBlocks([]byte(text))
 	if err != nil {
@@ -39,22 +39,22 @@ func TestParseBlocksFindsSpans(t *testing.T) {
 }
 
 func TestParseBlocksRefusals(t *testing.T) {
-	start := func(k string) string { return "<!-- appraisal:item " + k + " -->\n" }
-	end := "<!-- /appraisal:item -->\n"
+	start := func(k string) string { return "<!-- myelin:item " + k + " -->\n" }
+	end := "<!-- /myelin:item -->\n"
 	cases := map[string]string{
 		"duplicate key":        start("k") + "x\n" + end + start("k") + "y\n" + end,
 		"unclosed":             "a\n" + start("k") + "x\n",
 		"end without start":    "a\n" + end,
 		"nested":               start("k") + start("j") + "x\n" + end + end,
-		"trailing text":        "<!-- appraisal:item k --> extra\nx\n" + end,
-		"leading text":         "x <!-- appraisal:item k -->\n" + end,
+		"trailing text":        "<!-- myelin:item k --> extra\nx\n" + end,
+		"leading text":         "x <!-- myelin:item k -->\n" + end,
 		"key with dashes":      start("a--b") + end,
 		"key with gt":          start("a>b") + end,
-		"empty key":            "<!-- appraisal:item  -->\n" + end,
+		"empty key":            "<!-- myelin:item  -->\n" + end,
 		"mixed line endings":   "a\r\nb\n",
 		"invalid utf-8":        "a\xff\n",
 		"nul byte":             "a\x00\n",
-		"bad end marker space": start("k") + "<!-- /appraisal:item  -->\n",
+		"bad end marker space": start("k") + "<!-- /myelin:item  -->\n",
 	}
 	for name, text := range cases {
 		if _, err := ParseBlocks([]byte(text)); !errors.Is(err, ErrBlockRefused) {
@@ -145,16 +145,16 @@ func TestReplaceBlockOnlyTouchesItsSpan(t *testing.T) {
 }
 
 func TestRenderBlock(t *testing.T) {
-	if got := string(block(t, "k", "# T\nx", "\n")); got != "<!-- appraisal:item k -->\n# T\nx\n<!-- /appraisal:item -->\n" {
+	if got := string(block(t, "k", "# T\nx", "\n")); got != "<!-- myelin:item k -->\n# T\nx\n<!-- /myelin:item -->\n" {
 		t.Fatalf("got=%q", got)
 	}
-	if got := string(block(t, "k", "a\nb\n", "\r\n")); got != "<!-- appraisal:item k -->\r\na\r\nb\r\n<!-- /appraisal:item -->\r\n" {
+	if got := string(block(t, "k", "a\nb\n", "\r\n")); got != "<!-- myelin:item k -->\r\na\r\nb\r\n<!-- /myelin:item -->\r\n" {
 		t.Fatalf("crlf=%q", got)
 	}
-	if got := string(block(t, "k", "a\r\nb\r\n", "\r\n")); got != "<!-- appraisal:item k -->\r\na\r\nb\r\n<!-- /appraisal:item -->\r\n" {
+	if got := string(block(t, "k", "a\r\nb\r\n", "\r\n")); got != "<!-- myelin:item k -->\r\na\r\nb\r\n<!-- /myelin:item -->\r\n" {
 		t.Fatalf("crlf body kept=%q", got)
 	}
-	if _, err := RenderBlock("k", []byte("x\n<!-- /appraisal:item -->\n"), "\n"); !errors.Is(err, ErrBlockRefused) {
+	if _, err := RenderBlock("k", []byte("x\n<!-- /myelin:item -->\n"), "\n"); !errors.Is(err, ErrBlockRefused) {
 		t.Fatalf("marker in body err=%v", err)
 	}
 	if _, err := RenderBlock("a--b", []byte("x\n"), "\n"); !errors.Is(err, ErrBlockRefused) {
@@ -173,7 +173,7 @@ func TestWrapSpanMustSitOnLineBoundaries(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := "<!-- header -->\n\n<!-- appraisal:item rule:a -->\n# A\nalpha\n\n<!-- /appraisal:item -->\n# B\nbeta\n"
+	want := "<!-- header -->\n\n<!-- myelin:item rule:a -->\n# A\nalpha\n\n<!-- /myelin:item -->\n# B\nbeta\n"
 	if string(out) != want {
 		t.Fatalf("out=%q", out)
 	}
@@ -189,5 +189,39 @@ func TestWrapSpanMustSitOnLineBoundaries(t *testing.T) {
 	inner := strings.Index(string(out), "alpha")
 	if _, err := WrapSpan(out, inner, inner+6, "x"); !errors.Is(err, ErrBlockRefused) {
 		t.Fatalf("overlap err=%v", err)
+	}
+}
+
+func TestParseBlocksReadsLegacyMarkers(t *testing.T) {
+	legacy := "<!-- appraisal:item rule:old.md -->\nKeep.\n<!-- /appraisal:item -->\n"
+	text := "intro\n" + legacy + string(block(t, "rule:new.md", "New.\n", "\n"))
+	doc, err := ParseBlocks([]byte(text))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, ok := doc.Find("rule:old.md")
+	if !ok || text[got.Start:got.End] != legacy || text[got.BodyStart:got.BodyEnd] != "Keep.\n" {
+		t.Fatalf("legacy block=%+v ok=%v", got, ok)
+	}
+	if _, ok := doc.Find("rule:new.md"); !ok || len(doc.Blocks) != 2 {
+		t.Fatalf("blocks=%+v", doc.Blocks)
+	}
+	mixed := "<!-- appraisal:item k -->\nx\n<!-- /myelin:item -->\n"
+	if _, err := ParseBlocks([]byte(mixed)); !errors.Is(err, ErrBlockRefused) {
+		t.Fatalf("mixed markers: err=%v", err)
+	}
+	if _, err := RenderBlock("k", []byte("<!-- appraisal:item j -->\n"), "\n"); !errors.Is(err, ErrBlockRefused) {
+		t.Fatalf("legacy marker in body: err=%v", err)
+	}
+}
+
+func TestReplaceLegacyBlockWritesCurrentMarkers(t *testing.T) {
+	text := []byte("a\n<!-- appraisal:item k -->\nold\n<!-- /appraisal:item -->\nb\n")
+	out, err := ReplaceBlock(text, "k", block(t, "k", "new\n", "\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "a\n<!-- myelin:item k -->\nnew\n<!-- /myelin:item -->\nb\n"; string(out) != want {
+		t.Fatalf("got %q", out)
 	}
 }

@@ -25,7 +25,7 @@ func TestRuleBlockOwnershipAndNilMeansUnchanged(t *testing.T) {
 	c := openTest(t)
 	a, b := putRule(t, c, "RULES.md#a", "# A\n"), putRule(t, c, "RULES.md#b", "# B\n")
 	global, _ := c.GlobalWorkspace()
-	row := RuleBlock{Tools: []string{"Codex"}, Target: "/fixture/AGENTS.md", Key: "rule:RULES.md#a", Block: "<!-- appraisal:item rule:RULES.md#a -->\n# A\n<!-- /appraisal:item -->\n", Created: "eol", Active: true}
+	row := RuleBlock{Tools: []string{"Codex"}, Target: "/fixture/AGENTS.md", Key: "rule:RULES.md#a", Block: "<!-- myelin:item rule:RULES.md#a -->\n# A\n<!-- /myelin:item -->\n", Created: "eol", Active: true}
 	pa, err := c.SavePlacement(PlacementChange{Placement: Placement{ItemID: a.ItemID, WorkspaceID: global, State: "active", VersionID: a.VersionID}, Blocks: []RuleBlock{row}})
 	if err != nil {
 		t.Fatal(err)
@@ -38,7 +38,7 @@ func TestRuleBlockOwnershipAndNilMeansUnchanged(t *testing.T) {
 		t.Fatalf("owner %d %v", owner, err)
 	}
 	other := row
-	other.Block = "<!-- appraisal:item rule:RULES.md#a -->\nother\n<!-- /appraisal:item -->\n"
+	other.Block = "<!-- myelin:item rule:RULES.md#a -->\nother\n<!-- /myelin:item -->\n"
 	if _, err := c.SavePlacement(PlacementChange{Placement: Placement{ItemID: b.ItemID, WorkspaceID: global, State: "active", VersionID: b.VersionID}, Blocks: []RuleBlock{other}}); err == nil {
 		t.Fatal("two placements own one block key in one file")
 	}

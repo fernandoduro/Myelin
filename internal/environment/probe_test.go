@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"appraisal/internal/api"
-	"appraisal/internal/catalog"
-	"appraisal/internal/locations"
+	"github.com/fernandoduro/myelin/internal/api"
+	"github.com/fernandoduro/myelin/internal/catalog"
+	"github.com/fernandoduro/myelin/internal/locations"
 )
 
 func TestProbeFindsWhichToolsReadWhichFolders(t *testing.T) {
@@ -27,12 +27,12 @@ func TestProbeFindsWhichToolsReadWhichFolders(t *testing.T) {
 			if dir != ws {
 				t.Fatalf("session started in %s", dir)
 			}
-			if _, err := os.Stat(filepath.Join(f.homes.Claude, "skills", "appraisal-probe-claude", "SKILL.md")); err != nil {
+			if _, err := os.Stat(filepath.Join(f.homes.Claude, "skills", "myelin-probe-claude", "SKILL.md")); err != nil {
 				t.Fatal("sessions started before the probe skills were written")
 			}
 			return map[string][]byte{
-				"claude": []byte("appraisal-probe-claude\nappraisal-probe-p-claude\n"),
-				"codex":  []byte("- `appraisal-probe-codex`\n- appraisal-probe-p-agents\n"),
+				"claude": []byte("myelin-probe-claude\nmyelin-probe-p-claude\n"),
+				"codex":  []byte("- `myelin-probe-codex`\n- myelin-probe-p-agents\n"),
 			}[argv[0]], nil
 		}}
 
@@ -52,7 +52,7 @@ func TestProbeFindsWhichToolsReadWhichFolders(t *testing.T) {
 	if _, err := f.env.ProbeFinish(res.Run, nil, "2026-12-04"); err == nil {
 		t.Fatal("finished without a Cursor answer")
 	}
-	table, err := f.env.ProbeFinish(res.Run, []byte("appraisal-probe-claude\nappraisal-probe-codex\nappraisal-probe-cursor\nappraisal-probe-p-claude\nappraisal-probe-p-cursor\n"), "2026-12-04")
+	table, err := f.env.ProbeFinish(res.Run, []byte("myelin-probe-claude\nmyelin-probe-codex\nmyelin-probe-cursor\nmyelin-probe-p-claude\nmyelin-probe-p-cursor\n"), "2026-12-04")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,7 +77,7 @@ func TestProbeFindsWhichToolsReadWhichFolders(t *testing.T) {
 	if _, err := locations.Parse(encoded); err != nil {
 		t.Fatalf("table does not parse: %v", err)
 	}
-	if _, err := f.env.ProbeFinish(res.Run, []byte("appraisal-probe-claude\n"), "2026-12-05"); err == nil {
+	if _, err := f.env.ProbeFinish(res.Run, []byte("myelin-probe-claude\n"), "2026-12-05"); err == nil {
 		t.Fatal("finished the same probe twice")
 	}
 }
@@ -203,7 +203,7 @@ func TestProbeSkipsLinkedFolders(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg := ProbeConfig{Candidates: DefaultCandidates(), Runners: DefaultRunners[:1], Workspace: ws,
-		Exec: func(string, []string) ([]byte, error) { return []byte("appraisal-probe-codex\n"), nil }}
+		Exec: func(string, []string) ([]byte, error) { return []byte("myelin-probe-codex\n"), nil }}
 	res, state, err := f.env.ProbeStart(cfg, api.ActionRequest{})
 	if err != nil {
 		t.Fatal(err)
@@ -219,7 +219,7 @@ func TestProbeSkipsLinkedFolders(t *testing.T) {
 			t.Fatal("linked candidate probed")
 		}
 	}
-	if _, err := os.Stat(filepath.Join(f.homes.Codex, "skills", "appraisal-probe-codex", "SKILL.md")); err != nil {
+	if _, err := os.Stat(filepath.Join(f.homes.Codex, "skills", "myelin-probe-codex", "SKILL.md")); err != nil {
 		t.Fatal("other candidates not probed")
 	}
 }
@@ -238,7 +238,7 @@ func TestProbeRestoreFailureNamesRunAndCanaries(t *testing.T) {
 		t.Fatal("runner error swallowed")
 	}
 	runs, _ := f.env.Backups.List()
-	if len(runs) != 1 || !strings.Contains(err.Error(), runs[0].ID) || !strings.Contains(err.Error(), filepath.Join(ws, ".claude", "skills", "appraisal-probe-p-claude", "SKILL.md")) {
+	if len(runs) != 1 || !strings.Contains(err.Error(), runs[0].ID) || !strings.Contains(err.Error(), filepath.Join(ws, ".claude", "skills", "myelin-probe-p-claude", "SKILL.md")) {
 		t.Fatalf("error does not name the run and canaries: %v", err)
 	}
 }
@@ -251,7 +251,7 @@ func TestProbeLeavesALinkedCanaryFolderAlone(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg := ProbeConfig{Candidates: DefaultCandidates(), Runners: DefaultRunners[:1], Workspace: t.TempDir(),
-		Exec: func(string, []string) ([]byte, error) { return []byte("appraisal-probe-codex\n"), nil }}
+		Exec: func(string, []string) ([]byte, error) { return []byte("myelin-probe-codex\n"), nil }}
 	res, state, err := f.env.ProbeStart(cfg, api.ActionRequest{})
 	if err != nil {
 		t.Fatal(err)

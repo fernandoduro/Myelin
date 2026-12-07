@@ -11,9 +11,9 @@ import (
 	"strings"
 	"time"
 
-	"appraisal/internal/api"
-	"appraisal/internal/catalog"
-	"appraisal/internal/envfs"
+	"github.com/fernandoduro/myelin/internal/api"
+	"github.com/fernandoduro/myelin/internal/catalog"
+	"github.com/fernandoduro/myelin/internal/envfs"
 )
 
 type hookClaim struct {
@@ -112,7 +112,7 @@ func (e *Env) takeOverHooks(req api.ActionRequest) (api.ActionResult, error) {
 			}
 			scripts := scriptTokens(at.Command)
 			if len(scripts) > 0 {
-				pl.refused = fmt.Sprintf("%s %s runs %s, which is not in the catalog: run appraisal catalog scan first", target.path, envfs.HookWhere(at.Event, at.Matcher), scripts[0])
+				pl.refused = fmt.Sprintf("%s %s runs %s, which is not in the catalog: run myelin catalog scan first", target.path, envfs.HookWhere(at.Event, at.Matcher), scripts[0])
 				return e.finish(pl, req)
 			}
 			edit.cur, err = envfs.RemoveHookEntry(edit.cur, edit.schema, at.Event, at.Matcher, at.Bytes, "event")

@@ -6,7 +6,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/Duro-Labs/project-appraisal/agent-inventory/scan"
+	"github.com/fernandoduro/myelin/agent-inventory/scan"
 )
 
 var (

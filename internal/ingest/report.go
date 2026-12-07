@@ -6,7 +6,7 @@ import (
 	"maps"
 	"slices"
 
-	"appraisal/internal/catalog"
+	"github.com/fernandoduro/myelin/internal/catalog"
 )
 
 type Report struct {

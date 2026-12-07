@@ -9,12 +9,12 @@ import (
 	"strings"
 	"testing"
 
-	"appraisal/internal/api"
-	"appraisal/internal/backup"
-	"appraisal/internal/catalog"
-	"appraisal/internal/environment"
-	"appraisal/internal/locations"
-	"appraisal/internal/store"
+	"github.com/fernandoduro/myelin/internal/api"
+	"github.com/fernandoduro/myelin/internal/backup"
+	"github.com/fernandoduro/myelin/internal/catalog"
+	"github.com/fernandoduro/myelin/internal/environment"
+	"github.com/fernandoduro/myelin/internal/locations"
+	"github.com/fernandoduro/myelin/internal/store"
 )
 
 func envServer(t *testing.T) (*Server, string, int64, int64) {
@@ -22,7 +22,7 @@ func envServer(t *testing.T) (*Server, string, int64, int64) {
 	home := t.TempDir()
 	homes := locations.Homes{Claude: filepath.Join(home, ".claude"), Codex: filepath.Join(home, ".codex"), Cursor: filepath.Join(home, ".cursor"), Agents: filepath.Join(home, ".agents")}
 	os.MkdirAll(filepath.Join(homes.Claude, "skills"), 0o755)
-	st, err := store.Open(filepath.Join(t.TempDir(), "appraisal.db"))
+	st, err := store.Open(filepath.Join(t.TempDir(), "myelin.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

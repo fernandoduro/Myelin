@@ -4,7 +4,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"appraisal/internal/store"
+	"github.com/fernandoduro/myelin/internal/store"
 )
 
 func TestOpenMigratesFreshDatabase(t *testing.T) {

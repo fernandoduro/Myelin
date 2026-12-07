@@ -11,13 +11,13 @@ import (
 	"strings"
 	"time"
 
-	"appraisal/internal/api"
-	"appraisal/internal/catalog"
-	"appraisal/internal/environment"
-	"appraisal/internal/group"
-	"appraisal/internal/model"
-	"appraisal/internal/store"
-	"appraisal/internal/sweep"
+	"github.com/fernandoduro/myelin/internal/api"
+	"github.com/fernandoduro/myelin/internal/catalog"
+	"github.com/fernandoduro/myelin/internal/environment"
+	"github.com/fernandoduro/myelin/internal/group"
+	"github.com/fernandoduro/myelin/internal/model"
+	"github.com/fernandoduro/myelin/internal/store"
+	"github.com/fernandoduro/myelin/internal/sweep"
 )
 
 //go:embed all:dist

@@ -8,8 +8,8 @@ import (
 	"slices"
 	"strings"
 
-	"appraisal/internal/api"
-	"appraisal/internal/catalog"
+	"github.com/fernandoduro/myelin/internal/api"
+	"github.com/fernandoduro/myelin/internal/catalog"
 )
 
 func (e *Env) excludedHere(item catalog.ItemInfo, ws catalog.WorkspaceInfo) (string, error) {

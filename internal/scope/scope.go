@@ -8,7 +8,7 @@ import (
 	"sort"
 	"strings"
 
-	"appraisal/internal/model"
+	"github.com/fernandoduro/myelin/internal/model"
 )
 
 var gittree = regexp.MustCompile(`/gittrees/([^/]+)/`)

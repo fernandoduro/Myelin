@@ -8,9 +8,9 @@ import (
 	"slices"
 	"strings"
 
-	"appraisal/internal/api"
-	"appraisal/internal/catalog"
-	"appraisal/internal/envfs"
+	"github.com/fernandoduro/myelin/internal/api"
+	"github.com/fernandoduro/myelin/internal/catalog"
+	"github.com/fernandoduro/myelin/internal/envfs"
 )
 
 type memoryLineState struct {

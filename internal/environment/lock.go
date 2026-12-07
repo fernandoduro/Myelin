@@ -10,7 +10,7 @@ import (
 
 const defaultLockWait = 10 * time.Second
 
-var errActionRunning = errors.New("another appraisal action is running; try again when it finishes")
+var errActionRunning = errors.New("another myelin action is running; try again when it finishes")
 
 func (e *Env) lockActions() (func(), error) {
 	dir := filepath.Dir(e.Backups.Root)

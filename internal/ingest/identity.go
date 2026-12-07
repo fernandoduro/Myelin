@@ -4,7 +4,7 @@ import (
 	"errors"
 	"path"
 
-	"appraisal/internal/catalog"
+	"github.com/fernandoduro/myelin/internal/catalog"
 )
 
 var errNoWorkspace = errors.New("project item without a workspace path")

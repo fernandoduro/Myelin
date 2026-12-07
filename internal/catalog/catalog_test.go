@@ -5,12 +5,12 @@ import (
 	"strings"
 	"testing"
 
-	"appraisal/internal/store"
+	"github.com/fernandoduro/myelin/internal/store"
 )
 
 func open(t *testing.T) *Catalog {
 	t.Helper()
-	st, err := store.Open(filepath.Join(t.TempDir(), "appraisal.db"))
+	st, err := store.Open(filepath.Join(t.TempDir(), "myelin.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

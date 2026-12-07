@@ -14,10 +14,34 @@ var (
 )
 
 const (
-	itemStartPrefix = "<!-- appraisal:item "
+	itemStartPrefix = "<!-- myelin:item "
 	itemStartSuffix = " -->"
-	itemEnd         = "<!-- /appraisal:item -->"
+	itemEnd         = "<!-- /myelin:item -->"
+
+	legacyItemStartPrefix = "<!-- appraisal:item "
+	legacyItemEnd         = "<!-- /appraisal:item -->"
 )
+
+var itemMarkerStems = []string{"<!-- myelin:item", "<!-- /myelin:item", "<!-- appraisal:item", "<!-- /appraisal:item"}
+
+// HasBlockMarker reports whether b holds a current or legacy (appraisal) item marker.
+func HasBlockMarker(b []byte) bool {
+	for _, stem := range itemMarkerStems {
+		if bytes.Contains(b, []byte(stem)) {
+			return true
+		}
+	}
+	return false
+}
+
+func itemStart(text string) (key, end string, ok bool) {
+	for _, m := range [][2]string{{itemStartPrefix, itemEnd}, {legacyItemStartPrefix, legacyItemEnd}} {
+		if strings.HasPrefix(text, m[0]) && strings.HasSuffix(text, itemStartSuffix) && len(text) > len(m[0])+len(itemStartSuffix)-1 {
+			return text[len(m[0]) : len(text)-len(itemStartSuffix)], m[1], true
+		}
+	}
+	return "", "", false
+}
 
 type Block struct {
 	Key                            string
@@ -66,6 +90,7 @@ func ParseBlocks(b []byte) (MarkdownDoc, error) {
 	seen := map[string]bool{}
 	open := -1
 	var cur Block
+	curEnd := ""
 	pos := 0
 	for n, line := range bytes.SplitAfter(b, []byte("\n")) {
 		if len(line) == 0 {
@@ -74,8 +99,8 @@ func ParseBlocks(b []byte) (MarkdownDoc, error) {
 		text := strings.TrimSuffix(strings.TrimSuffix(string(line), "\n"), "\r")
 		lineNo := n + 1
 		switch {
-		case strings.HasPrefix(text, itemStartPrefix) && strings.HasSuffix(text, itemStartSuffix) && len(text) > len(itemStartPrefix)+len(itemStartSuffix)-1:
-			key := text[len(itemStartPrefix) : len(text)-len(itemStartSuffix)]
+		case isItemStart(text):
+			key, end, _ := itemStart(text)
 			if !ValidBlockKey(key) {
 				return doc, refused("line %d: invalid block key %q", lineNo, key)
 			}
@@ -87,15 +112,19 @@ func ParseBlocks(b []byte) (MarkdownDoc, error) {
 			}
 			seen[key] = true
 			open = lineNo
+			curEnd = end
 			cur = Block{Key: key, Start: pos, BodyStart: pos + len(line)}
-		case text == itemEnd:
+		case text == itemEnd || text == legacyItemEnd:
 			if open < 0 {
 				return doc, refused("line %d: block end without a start", lineNo)
+			}
+			if text != curEnd {
+				return doc, refused("line %d: block %q closes with a different marker", lineNo, cur.Key)
 			}
 			cur.BodyEnd, cur.End = pos, pos+len(line)
 			doc.Blocks = append(doc.Blocks, cur)
 			open = -1
-		case strings.Contains(text, "<!-- appraisal:item") || strings.Contains(text, "<!-- /appraisal:item"):
+		case HasBlockMarker([]byte(text)):
 			return doc, refused("line %d: malformed block marker", lineNo)
 		}
 		pos += len(line)
@@ -115,7 +144,7 @@ func RenderBlock(key string, body []byte, eol string) ([]byte, error) {
 		text += "\n"
 	}
 	for _, line := range strings.Split(text, "\n") {
-		if strings.Contains(line, "<!-- appraisal:item") || strings.Contains(line, "<!-- /appraisal:item") {
+		if HasBlockMarker([]byte(line)) {
 			return nil, refused("body of %q holds a block marker line", key)
 		}
 	}
@@ -232,4 +261,9 @@ func WrapSpan(b []byte, start, end int, key string) ([]byte, error) {
 	close := []byte(itemEnd + doc.EOL)
 	out := splice(b, end, end, close)
 	return reparse(splice(out, start, start, open))
+}
+
+func isItemStart(text string) bool {
+	_, _, ok := itemStart(text)
+	return ok
 }

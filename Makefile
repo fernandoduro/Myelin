@@ -7,7 +7,7 @@ web: types
 	cd web && npm ci && npm run build
 
 build: web
-	go build -o appraisal ./cmd/appraisal
+	go build -o myelin ./cmd/myelin
 
 test:
 	go vet ./... && go test ./...

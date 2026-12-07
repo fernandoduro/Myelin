@@ -13,9 +13,23 @@ import (
 )
 
 const (
-	BlockStart = "# >>> project-appraisal"
-	BlockEnd   = "# <<< project-appraisal"
+	BlockStart = "# >>> myelin"
+	BlockEnd   = "# <<< myelin"
+
+	legacyBlockStart = "# >>> project-appraisal"
+	legacyBlockEnd   = "# <<< project-appraisal"
 )
+
+// ManagedBlockEnd returns the end line matching a current or legacy (project-appraisal) start line.
+func ManagedBlockEnd(line string) (string, bool) {
+	switch line {
+	case BlockStart:
+		return BlockEnd, true
+	case legacyBlockStart:
+		return legacyBlockEnd, true
+	}
+	return "", false
+}
 
 type State struct {
 	Type string
@@ -108,7 +122,7 @@ func WriteFile(path string, content []byte, mode uint32) error {
 	if err := refuseLinkedParent(path); err != nil {
 		return err
 	}
-	tmp, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".appraisal-*")
+	tmp, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".myelin-*")
 	if err != nil {
 		return err
 	}
@@ -136,7 +150,7 @@ func WriteLink(path, target string) error {
 	if err := refuseLinkedParent(path); err != nil {
 		return err
 	}
-	tmp := filepath.Join(filepath.Dir(path), fmt.Sprintf(".%s.appraisal-%d", filepath.Base(path), os.Getpid()))
+	tmp := filepath.Join(filepath.Dir(path), fmt.Sprintf(".%s.myelin-%d", filepath.Base(path), os.Getpid()))
 	os.Remove(tmp)
 	if err := os.Symlink(target, tmp); err != nil {
 		return err
@@ -250,22 +264,24 @@ func mkdirAllNoLinks(dir string) error {
 }
 
 func removeBlock(text string) (string, error) {
-	start := -1
+	start, want := -1, ""
 	for i := 0; i < len(text); {
 		end := strings.IndexByte(text[i:], '\n')
 		line, next := text[i:], len(text)
 		if end >= 0 {
 			line, next = text[i:i+end], i+end+1
 		}
-		if start < 0 && line == BlockStart {
-			start = i
-		} else if start >= 0 && line == BlockEnd {
+		if start < 0 {
+			if blockEnd, ok := ManagedBlockEnd(line); ok {
+				start, want = i, blockEnd
+			}
+		} else if line == want {
 			return text[:start] + text[next:], nil
 		}
 		i = next
 	}
 	if start >= 0 {
-		return "", fmt.Errorf("unterminated managed block: no %q line", BlockEnd)
+		return "", fmt.Errorf("unterminated managed block: no %q line", want)
 	}
 	return text, nil
 }

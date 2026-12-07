@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"appraisal/internal/model"
+	"github.com/fernandoduro/myelin/internal/model"
 
 	_ "modernc.org/sqlite"
 )

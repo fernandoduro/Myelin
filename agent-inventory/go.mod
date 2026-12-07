@@ -1,4 +1,4 @@
-module github.com/Duro-Labs/project-appraisal/agent-inventory
+module github.com/fernandoduro/myelin/agent-inventory
 
 go 1.26.2
 

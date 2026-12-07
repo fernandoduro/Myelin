@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"appraisal/internal/api"
+	"github.com/fernandoduro/myelin/internal/api"
 )
 
 var ErrNotFound = errors.New("not found")

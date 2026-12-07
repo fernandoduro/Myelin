@@ -1,16 +1,15 @@
 package ingest
 
 import (
-	"bytes"
 	"fmt"
 	"os"
 	"path"
 	"path/filepath"
 	"strings"
 
-	"appraisal/internal/catalog"
-	"appraisal/internal/envfs"
-	"github.com/Duro-Labs/project-appraisal/agent-inventory/scan"
+	"github.com/fernandoduro/myelin/agent-inventory/scan"
+	"github.com/fernandoduro/myelin/internal/catalog"
+	"github.com/fernandoduro/myelin/internal/envfs"
 )
 
 const reasonGoneFolder = "memory of a folder that no longer exists"
@@ -185,7 +184,7 @@ func (l *local) ingest(item scan.Item) error {
 }
 
 func stripManagedRuleBlocks(body []byte) ([]byte, error) {
-	if !bytes.Contains(body, []byte("<!-- appraisal:item")) && !bytes.Contains(body, []byte("<!-- /appraisal:item")) {
+	if !envfs.HasBlockMarker(body) {
 		return body, nil
 	}
 	doc, err := envfs.ParseBlocks(body)

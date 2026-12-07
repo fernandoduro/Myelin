@@ -10,7 +10,7 @@ import (
 
 	_ "modernc.org/sqlite"
 
-	"appraisal/internal/model"
+	"github.com/fernandoduro/myelin/internal/model"
 )
 
 const schema = `

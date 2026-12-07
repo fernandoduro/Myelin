@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"appraisal/internal/api"
+	"github.com/fernandoduro/myelin/internal/api"
 )
 
 func outsideWithPrecious(t *testing.T, sub string) (string, string) {

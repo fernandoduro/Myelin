@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"appraisal/internal/api"
+	"github.com/fernandoduro/myelin/internal/api"
 )
 
 func TestMakeRuleGlobalCodexWritesBlock(t *testing.T) {
@@ -28,7 +28,7 @@ func TestMakeRuleGlobalCodexWritesBlock(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, text := range []string{"# My notes\n", "<!-- appraisal:item rule:runtime/codex.md -->", "# Fixture note\nRun checks.\n", "<!-- /appraisal:item -->"} {
+	for _, text := range []string{"# My notes\n", "<!-- myelin:item rule:runtime/codex.md -->", "# Fixture note\nRun checks.\n", "<!-- /myelin:item -->"} {
 		if !strings.Contains(string(got), text) {
 			t.Fatalf("target lacks %q: %q", text, got)
 		}
@@ -75,7 +75,7 @@ func TestRuleRefusesMalformedOrLinkedTarget(t *testing.T) {
 	for name, setup := range map[string]func(*testing.T, string){
 		"malformed": func(t *testing.T, target string) {
 			t.Helper()
-			if err := os.WriteFile(target, []byte("<!-- appraisal:item x -->\n"), 0o644); err != nil {
+			if err := os.WriteFile(target, []byte("<!-- myelin:item x -->\n"), 0o644); err != nil {
 				t.Fatal(err)
 			}
 		},
@@ -130,7 +130,7 @@ func TestProjectRuleWritesEveryWorktree(t *testing.T) {
 	f.ok(f.env.Activate(api.ActionRequest{Action: api.ActionAddToProject, ItemID: ref.ItemID, WorkspaceID: ws, Tools: []string{"Codex"}}))
 	for _, dir := range []string{repo, worktree} {
 		body, err := os.ReadFile(filepath.Join(dir, "AGENTS.md"))
-		if err != nil || !strings.Contains(string(body), "<!-- appraisal:item rule:runtime/codex.md -->") {
+		if err != nil || !strings.Contains(string(body), "<!-- myelin:item rule:runtime/codex.md -->") {
 			t.Fatalf("%s AGENTS.md=%q err=%v", dir, body, err)
 		}
 		if status := git(t, dir, "status", "--porcelain"); status != "" {
@@ -251,7 +251,7 @@ func TestProjectCodexAndCursorShareOneBlock(t *testing.T) {
 	ref := f.ingestRules("runtime/codex.md", path, "Codex", "Cursor")["rule:runtime/codex.md"]
 	f.ok(f.env.Activate(api.ActionRequest{Action: api.ActionAddToProject, ItemID: ref.ItemID, WorkspaceID: ws, Tools: []string{"Codex", "Cursor"}}))
 	body, err := os.ReadFile(filepath.Join(repo, "AGENTS.md"))
-	if err != nil || strings.Count(string(body), "<!-- appraisal:item ") != 1 {
+	if err != nil || strings.Count(string(body), "<!-- myelin:item ") != 1 {
 		t.Fatalf("target=%q err=%v", body, err)
 	}
 	p, _ := f.c.Placement(ref.ItemID, ws)
@@ -342,7 +342,7 @@ func TestMakeRuleGlobalForClaudeAndCodex(t *testing.T) {
 	}
 	f.ok(f.env.Activate(api.ActionRequest{Action: api.ActionMakeGlobal, ItemID: ref.ItemID, Tools: []string{"Claude", "Codex"}}))
 	body, err := os.ReadFile(claude)
-	if err != nil || !strings.HasPrefix(string(body), "<!-- appraisal:item "+key+" -->") || !strings.Contains(string(body), "Short subjects.") {
+	if err != nil || !strings.HasPrefix(string(body), "<!-- myelin:item "+key+" -->") || !strings.Contains(string(body), "Short subjects.") {
 		t.Fatalf("claude rule file %q err=%v", body, err)
 	}
 	p, _ := f.c.Placement(ref.ItemID, f.global)

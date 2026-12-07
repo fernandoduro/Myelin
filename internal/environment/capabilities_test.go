@@ -5,7 +5,7 @@ import (
 	"slices"
 	"testing"
 
-	"appraisal/internal/locations"
+	"github.com/fernandoduro/myelin/internal/locations"
 )
 
 func TestCapabilitiesCoverEveryCell(t *testing.T) {

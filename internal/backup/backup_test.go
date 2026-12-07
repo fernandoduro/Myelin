@@ -9,14 +9,14 @@ import (
 	"strings"
 	"testing"
 
-	"appraisal/internal/catalog"
-	"appraisal/internal/envfs"
-	"appraisal/internal/store"
+	"github.com/fernandoduro/myelin/internal/catalog"
+	"github.com/fernandoduro/myelin/internal/envfs"
+	"github.com/fernandoduro/myelin/internal/store"
 )
 
 func newStore(t *testing.T) Store {
 	t.Helper()
-	st, err := store.Open(filepath.Join(t.TempDir(), "appraisal.db"))
+	st, err := store.Open(filepath.Join(t.TempDir(), "myelin.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

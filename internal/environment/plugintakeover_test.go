@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"appraisal/internal/api"
-	"appraisal/internal/envfs"
+	"github.com/fernandoduro/myelin/internal/api"
+	"github.com/fernandoduro/myelin/internal/envfs"
 )
 
 const twoPluginSettings = `{

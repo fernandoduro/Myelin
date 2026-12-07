@@ -9,8 +9,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"appraisal/internal/catalog"
-	"github.com/Duro-Labs/project-appraisal/agent-inventory/scan"
+	"github.com/fernandoduro/myelin/agent-inventory/scan"
+	"github.com/fernandoduro/myelin/internal/catalog"
 )
 
 func Import(c *catalog.Catalog, file string) (Report, error) {

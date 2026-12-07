@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Duro-Labs/project-appraisal/agent-inventory/scan"
+	"github.com/fernandoduro/myelin/agent-inventory/scan"
 )
 
 type multi []string

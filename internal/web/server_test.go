@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"appraisal/internal/model"
-	"appraisal/internal/store"
+	"github.com/fernandoduro/myelin/internal/model"
+	"github.com/fernandoduro/myelin/internal/store"
 )
 
 func TestLegacyPageGoneAndBuiltAssets(t *testing.T) {
@@ -67,7 +67,7 @@ func do(t *testing.T, h http.Handler, req *http.Request) *httptest.ResponseRecor
 
 func TestPageAndGroups(t *testing.T) {
 	h := server(t)
-	if w := do(t, h, httptest.NewRequest("GET", "/", nil)); w.Code != 200 || !strings.Contains(w.Body.String(), "<title>Project appraisal</title>") {
+	if w := do(t, h, httptest.NewRequest("GET", "/", nil)); w.Code != 200 || !strings.Contains(w.Body.String(), "<title>Myelin</title>") {
 		t.Fatalf("page: %d", w.Code)
 	}
 	w := do(t, h, httptest.NewRequest("GET", "/api/groups", nil))

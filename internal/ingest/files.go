@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"os"
 
-	"appraisal/internal/catalog"
-	"github.com/Duro-Labs/project-appraisal/agent-inventory/scan"
+	"github.com/fernandoduro/myelin/agent-inventory/scan"
+	"github.com/fernandoduro/myelin/internal/catalog"
 )
 
 var MaxBlob int64 = 16 << 20

@@ -1,5 +1,5 @@
 packages:
-  - path: "appraisal/internal/api"
+  - path: "github.com/fernandoduro/myelin/internal/api"
     output_path: "web/src/api/types.ts"
     type_mappings:
       time.Time: "string"

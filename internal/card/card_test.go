@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"appraisal/internal/model"
+	"github.com/fernandoduro/myelin/internal/model"
 )
 
 func TestBuild(t *testing.T) {

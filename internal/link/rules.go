@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"appraisal/internal/model"
+	"github.com/fernandoduro/myelin/internal/model"
 )
 
 const launchWindow = 2 * time.Minute

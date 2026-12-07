@@ -11,9 +11,9 @@ import (
 	"slices"
 	"strings"
 
-	"appraisal/internal/api"
-	"appraisal/internal/catalog"
-	"appraisal/internal/environment"
+	"github.com/fernandoduro/myelin/internal/api"
+	"github.com/fernandoduro/myelin/internal/catalog"
+	"github.com/fernandoduro/myelin/internal/environment"
 )
 
 type profileItem struct {
@@ -43,7 +43,7 @@ func readProfile(data, name string) (profile, error) {
 	}
 	body, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
-		return p, fmt.Errorf("no profile %q; see `appraisal env profile list`", name)
+		return p, fmt.Errorf("no profile %q; see `myelin env profile list`", name)
 	}
 	if err != nil {
 		return p, err

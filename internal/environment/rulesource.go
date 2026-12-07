@@ -10,9 +10,9 @@ import (
 	"slices"
 	"strings"
 
-	"appraisal/internal/api"
-	"appraisal/internal/catalog"
-	"appraisal/internal/ingest"
+	"github.com/fernandoduro/myelin/internal/api"
+	"github.com/fernandoduro/myelin/internal/catalog"
+	"github.com/fernandoduro/myelin/internal/ingest"
 )
 
 var errSectionGone = errors.New("section is gone")

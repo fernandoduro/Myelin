@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"appraisal/internal/store"
+	"github.com/fernandoduro/myelin/internal/store"
 )
 
 func putPlugin(t *testing.T, c *Catalog, name string) Ref {
@@ -24,7 +24,7 @@ func putPlugin(t *testing.T, c *Catalog, name string) Ref {
 }
 
 func TestMigrationEightUpgradesAVersionFiveDatabase(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "appraisal.db")
+	path := filepath.Join(t.TempDir(), "myelin.db")
 	st, err := store.Open(path)
 	if err != nil {
 		t.Fatal(err)

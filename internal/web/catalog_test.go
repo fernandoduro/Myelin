@@ -9,12 +9,12 @@ import (
 	"strings"
 	"testing"
 
-	"appraisal/internal/api"
-	"appraisal/internal/backup"
-	"appraisal/internal/catalog"
-	"appraisal/internal/environment"
-	"appraisal/internal/locations"
-	"appraisal/internal/store"
+	"github.com/fernandoduro/myelin/internal/api"
+	"github.com/fernandoduro/myelin/internal/backup"
+	"github.com/fernandoduro/myelin/internal/catalog"
+	"github.com/fernandoduro/myelin/internal/environment"
+	"github.com/fernandoduro/myelin/internal/locations"
+	"github.com/fernandoduro/myelin/internal/store"
 )
 
 func TestCatalogRoutes(t *testing.T) {

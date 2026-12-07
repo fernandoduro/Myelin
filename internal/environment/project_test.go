@@ -8,10 +8,10 @@ import (
 	"strings"
 	"testing"
 
-	"appraisal/internal/api"
-	"appraisal/internal/catalog"
-	"appraisal/internal/envfs"
-	"appraisal/internal/locations"
+	"github.com/fernandoduro/myelin/internal/api"
+	"github.com/fernandoduro/myelin/internal/catalog"
+	"github.com/fernandoduro/myelin/internal/envfs"
+	"github.com/fernandoduro/myelin/internal/locations"
 )
 
 func TestActivateDeactivateActivateIsByteAndModeIdentical(t *testing.T) {

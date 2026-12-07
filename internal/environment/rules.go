@@ -12,10 +12,10 @@ import (
 	"slices"
 	"strings"
 
-	"appraisal/internal/catalog"
-	"appraisal/internal/envfs"
-	"appraisal/internal/ingest"
-	"github.com/Duro-Labs/project-appraisal/agent-inventory/scan"
+	"github.com/fernandoduro/myelin/agent-inventory/scan"
+	"github.com/fernandoduro/myelin/internal/catalog"
+	"github.com/fernandoduro/myelin/internal/envfs"
+	"github.com/fernandoduro/myelin/internal/ingest"
 )
 
 type ruleEdit struct {

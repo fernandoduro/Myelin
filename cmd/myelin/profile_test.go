@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"appraisal/internal/locations"
-	"github.com/Duro-Labs/project-appraisal/agent-inventory/scan"
+	"github.com/fernandoduro/myelin/agent-inventory/scan"
+	"github.com/fernandoduro/myelin/internal/locations"
 )
 
 func TestEnvProfileSaveApplyRemove(t *testing.T) {

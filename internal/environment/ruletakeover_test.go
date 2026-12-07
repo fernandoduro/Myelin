@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"appraisal/internal/api"
+	"github.com/fernandoduro/myelin/internal/api"
 )
 
 const takeoverRules = "<!-- fixture preamble -->\n\n# House rules\nUse tabs.\n\n# Commit style\nShort subjects.\n"
@@ -34,7 +34,7 @@ func newRuleHome(t *testing.T) *ruleHome {
 func stripMarkers(s string) string {
 	var out []string
 	for _, line := range strings.SplitAfter(s, "\n") {
-		if !strings.HasPrefix(line, "<!-- appraisal:item") && !strings.HasPrefix(line, "<!-- /appraisal:item") {
+		if !strings.HasPrefix(line, "<!-- myelin:item") && !strings.HasPrefix(line, "<!-- /myelin:item") {
 			out = append(out, line)
 		}
 	}
@@ -105,12 +105,12 @@ func TestTakeOverRulesRefusesWithoutWriting(t *testing.T) {
 		"unknown import": {func(h *ruleHome) { mustWrite(t, h.claudeMd, "@~/notes.md\n", 0o644) }, "imports ~/notes.md"},
 		"stale catalog": {func(h *ruleHome) {
 			mustWrite(t, filepath.Join(h.homes.Agents, "runtime", "claude.md"), "# Claude notes\nEdited.\n", 0o644)
-		}, "run appraisal catalog scan first"},
+		}, "run myelin catalog scan first"},
 		"new section": {func(h *ruleHome) {
 			body := takeoverRules + "\n# Review\nRead it.\n"
 			mustWrite(t, filepath.Join(h.homes.Agents, "RULES.md"), body, 0o644)
 			mustWrite(t, h.agentsMd, generatedHeader+" -->\n\n"+strings.SplitN(body, "\n", 2)[1]+"\n# Codex notes\nCodex only.\n", 0o600)
-		}, "run appraisal catalog scan first"},
+		}, "run myelin catalog scan first"},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {

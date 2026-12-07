@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"appraisal/internal/model"
+	"github.com/fernandoduro/myelin/internal/model"
 )
 
 var base = time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)

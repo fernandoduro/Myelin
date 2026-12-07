@@ -5,9 +5,9 @@ import (
 	"errors"
 	"net/http"
 
-	"appraisal/internal/api"
-	"appraisal/internal/catalog"
-	"appraisal/internal/environment"
+	"github.com/fernandoduro/myelin/internal/api"
+	"github.com/fernandoduro/myelin/internal/catalog"
+	"github.com/fernandoduro/myelin/internal/environment"
 )
 
 func (s *Server) actions(w http.ResponseWriter, r *http.Request) {

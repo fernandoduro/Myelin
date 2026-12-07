@@ -8,10 +8,10 @@ import (
 	"strings"
 	"testing"
 
-	"appraisal/internal/catalog"
-	"appraisal/internal/locations"
-	"appraisal/internal/store"
-	"github.com/Duro-Labs/project-appraisal/agent-inventory/scan"
+	"github.com/fernandoduro/myelin/agent-inventory/scan"
+	"github.com/fernandoduro/myelin/internal/catalog"
+	"github.com/fernandoduro/myelin/internal/locations"
+	"github.com/fernandoduro/myelin/internal/store"
 )
 
 func TestEnvTakeOverDryRunThenApplyThenRestore(t *testing.T) {
@@ -136,7 +136,7 @@ func TestEnvUpdateSourcesPrintsFinishedUpdatesBeforeAnError(t *testing.T) {
 	if err := runEnv([]string{"take-over", "global", "--locations", table, "--apply"}, env); err != nil {
 		t.Fatal(err)
 	}
-	st, err := store.Open(filepath.Join(data, "appraisal.db"))
+	st, err := store.Open(filepath.Join(data, "myelin.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

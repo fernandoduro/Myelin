@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"appraisal/internal/api"
-	"appraisal/internal/catalog"
+	"github.com/fernandoduro/myelin/internal/api"
+	"github.com/fernandoduro/myelin/internal/catalog"
 )
 
 func (e *Env) WorkspaceItems(workspaceID int64) ([]api.WorkspaceItem, error) {

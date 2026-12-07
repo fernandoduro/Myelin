@@ -4,8 +4,8 @@ import (
 	"os"
 	"path/filepath"
 
-	"appraisal/internal/catalog"
-	"appraisal/internal/ingest"
+	"github.com/fernandoduro/myelin/internal/catalog"
+	"github.com/fernandoduro/myelin/internal/ingest"
 )
 
 const fixtureRules = "<!-- fixture preamble -->\n\n# House rules\nUse tabs.\n\n# Commit style\nShort subjects.\n"
