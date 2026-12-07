@@ -53,6 +53,7 @@ func (s *Server) Handler() http.Handler {
 	}))
 	mux.HandleFunc("GET /api/groups", s.groups)
 	mux.HandleFunc("GET /api/workspaces", s.withEnv(s.workspaces))
+	mux.HandleFunc("POST /api/workspaces", s.withEnv(s.addWorkspace))
 	mux.HandleFunc("GET /api/workspaces/{id}/items", s.withEnv(s.workspaceItems))
 	mux.HandleFunc("GET /api/workspaces/{id}/suggestions", s.withEnv(s.suggestions))
 	mux.HandleFunc("GET /api/catalog/items", s.withEnv(s.catalogItems))

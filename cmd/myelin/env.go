@@ -17,6 +17,7 @@ import (
 	"github.com/fernandoduro/myelin/internal/backup"
 	"github.com/fernandoduro/myelin/internal/catalog"
 	"github.com/fernandoduro/myelin/internal/environment"
+	"github.com/fernandoduro/myelin/internal/ingest"
 	"github.com/fernandoduro/myelin/internal/locations"
 	"github.com/fernandoduro/myelin/internal/store"
 )
@@ -88,7 +89,7 @@ func parseInterleaved(fs *flag.FlagSet, args []string) ([]string, error) {
 
 func runEnv(args []string, env envEnv) error {
 	if len(args) == 0 {
-		return fmt.Errorf("env needs a command: workspaces, status, suggest, profile, imports, activate, deactivate, blank, action, take-over, exclude, unexclude, backups, restore, dissolve-sets, probe-locations, probe-finish, loaded-skills, update-sources or update-rules")
+		return fmt.Errorf("env needs a command: workspaces, add-workspace, status, suggest, profile, imports, activate, deactivate, blank, action, take-over, exclude, unexclude, backups, restore, dissolve-sets, probe-locations, probe-finish, loaded-skills, update-sources or update-rules")
 	}
 	if env.Out == nil {
 		env.Out = io.Discard
@@ -114,7 +115,7 @@ func runEnv(args []string, env envEnv) error {
 	if err != nil {
 		return err
 	}
-	want := map[string]int{"workspaces": 0, "status": 1, "suggest": 1, "imports": 1, "activate": 2, "deactivate": 2, "blank": 1, "action": 1, "take-over": 1, "exclude": 2, "unexclude": 2, "backups": 0, "restore": 1, "dissolve-sets": 0, "probe-locations": 0, "probe-finish": 1, "loaded-skills": 0, "update-sources": 0, "update-rules": 0}
+	want := map[string]int{"workspaces": 0, "add-workspace": 1, "status": 1, "suggest": 1, "imports": 1, "activate": 2, "deactivate": 2, "blank": 1, "action": 1, "take-over": 1, "exclude": 2, "unexclude": 2, "backups": 0, "restore": 1, "dissolve-sets": 0, "probe-locations": 0, "probe-finish": 1, "loaded-skills": 0, "update-sources": 0, "update-rules": 0}
 	n, ok := want[sub]
 	if sub == "profile" {
 		ok, n = len(pos) > 0, len(pos)
@@ -148,6 +149,23 @@ func runEnv(args []string, env envEnv) error {
 				fmt.Fprintf(w, "  taken over %s %s\n", kind, at.Format(time.RFC3339))
 			}
 		}
+	case "add-workspace":
+		dir, err := filepath.Abs(pos[0])
+		if err != nil {
+			return err
+		}
+		var id int64
+		if err := e.Exclusive(func() error {
+			id, err = ingest.AddWorkspace(e.Catalog, dir)
+			return err
+		}); err != nil {
+			return err
+		}
+		paths, err := e.Catalog.WorkspacePaths(id)
+		if err != nil {
+			return err
+		}
+		fmt.Fprintf(w, "%d  %s\n", id, strings.Join(paths, ", "))
 	case "status", "imports":
 		id, err := workspaceFor(e, pos[0])
 		if err != nil {

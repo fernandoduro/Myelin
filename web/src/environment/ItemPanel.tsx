@@ -6,6 +6,7 @@ import { ActionDialog } from './ActionDialog';
 import { request } from './actions';
 import { DiffView } from './DiffView';
 import { stateLabel } from './state';
+import { ProjectPicker } from './ProjectPicker';
 
 export function ItemPanel({ itemId, workspaces, onChanged }: { itemId: number; workspaces: Workspace[]; onChanged: () => void }) {
   const api = useApi();
@@ -34,9 +35,9 @@ export function ItemPanel({ itemId, workspaces, onChanged }: { itemId: number; w
   return <article className="item-panel"><h2>{detail.Item.Name}</h2>{detail.Item.Description && <p>{detail.Item.Description}</p>}<p className="muted">{detail.Item.Tools.join(' + ')}</p>{error && <p role="alert">{error}</p>}
     {pending && <ActionDialog request={pending} onClose={closeDialog} />}
     {['skill', 'hook', 'plugin', 'memory', 'rule'].includes(detail.Item.Kind)
-      ? <SkillActions detail={detail} workspaces={workspaces} onAction={setPending} />
+      ? <SkillActions detail={detail} workspaces={workspaces} onAction={setPending} onAdded={onChanged} />
       : <p className="muted">Actions for {detail.Item.Kind}s arrive in a later phase.</p>}
-    <ExclusionSection detail={detail} workspaces={workspaces} onAction={setPending} />
+    <ExclusionSection detail={detail} workspaces={workspaces} onAction={setPending} onAdded={onChanged} />
     <h3>Versions</h3>{detail.Versions.map(v => <section className="version" key={v.ID}><h4>{shortSha(v.Digest)} · {v.CreatedAt.slice(0, 10)}</h4>{v.Notes.map((note, i) => <p key={i}>{note}</p>)}<ul>{v.Origins.map((origin, i) => <li key={i}>{origin.SourceLabel} · {origin.Path}</li>)}</ul><ul>{v.Files.map(file => <li key={file.Path}><button className="text-button" disabled={file.Absent || Boolean(file.Link) || !file.SHA} onClick={() => void open(file.Path, file.SHA)}>{file.Path}</button> <span className="muted">{file.Mode.toString(8)}{file.Link && ` · link → ${file.Link}`}{file.Absent && ' · content not stored'}{file.Redacted.length > 0 && ` · redacted: ${file.Redacted.join(', ')}`}</span></li>)}</ul></section>)}
     {opened && <section><h4>{opened.path}</h4><pre>{opened.text}</pre></section>}
     {detail.Versions.length >= 2 && <section className="compare"><h3>Compare versions</h3><label>Left<select value={left} onChange={e => setLeft(Number(e.target.value))}>{detail.Versions.map(v => <option key={v.ID} value={v.ID}>{shortSha(v.Digest)}</option>)}</select></label><label>Right<select value={right} onChange={e => setRight(Number(e.target.value))}>{detail.Versions.map(v => <option key={v.ID} value={v.ID}>{shortSha(v.Digest)}</option>)}</select></label><button disabled={!left || !right || left === right} onClick={() => void compare()}>Compare</button>{diff && <DiffView diff={diff} />}</section>}
@@ -47,8 +48,8 @@ export function ItemPanel({ itemId, workspaces, onChanged }: { itemId: number; w
 
 const sourceStates: Record<string, string> = { newer: 'newer than the catalog', same: 'matches the catalog', missing: 'missing', older: 'matches an earlier catalog version' };
 
-function SkillActions({ detail, workspaces, onAction }: { detail: ItemDetail; workspaces: Workspace[]; onAction: (r: ActionRequest) => void }) {
-  const projects = workspaces.filter(w => !w.Global);
+function SkillActions({ detail, workspaces, onAction, onAdded }: { detail: ItemDetail; workspaces: Workspace[]; onAction: (r: ActionRequest) => void; onAdded: () => void }) {
+  const projects = workspaces.filter(w => !w.Global && !w.Gone);
   const [tools, setTools] = useState<string[]>(detail.Item.Tools);
   const [project, setProject] = useState(projects[0]?.ID || 0);
   const ItemID = detail.Item.ID;
@@ -71,7 +72,7 @@ function SkillActions({ detail, workspaces, onAction }: { detail: ItemDetail; wo
       {!memory && <><fieldset><legend>Tools</legend>{detail.Item.Tools.map(tool => <label key={tool}><input type="checkbox" checked={tools.includes(tool)} onChange={e => toggle(tool, e.target.checked)} />{tool}</label>)}
         {unsupported.map(c => <Unsupported key={c.Tool} cell={c} />)}</fieldset>
       <button disabled={tools.length === 0} onClick={() => onAction(request('make_global', { ItemID, Tools: tools }))}>Make global</button></>}
-      {projectable && <><label>Project<select value={project} onChange={e => setProject(Number(e.target.value))}>{projects.map(w => <option key={w.ID} value={w.ID}>{w.Name}</option>)}</select></label>
+      {projectable && <><ProjectPicker label="Project" projects={projects} value={project} onChange={setProject} onAdded={onAdded} />
       <button disabled={tools.length === 0 || !project} onClick={() => onAction(request('add_to_project', { ItemID, WorkspaceID: project, Tools: tools }))}>Add to project</button></>}
     </section>
   </>;
@@ -98,9 +99,9 @@ function Unsupported({ cell }: { cell: Capability }) {
   return <span className="unsupported"><label><input type="checkbox" disabled />{cell.Tool}</label> <span className="muted">({cell.Reason})</span></span>;
 }
 
-function ExclusionSection({ detail, workspaces, onAction }: { detail: ItemDetail; workspaces: Workspace[]; onAction: (r: ActionRequest) => void }) {
+function ExclusionSection({ detail, workspaces, onAction, onAdded }: { detail: ItemDetail; workspaces: Workspace[]; onAction: (r: ActionRequest) => void; onAdded: () => void }) {
   const exclusions = detail.Exclusions ?? [];
-  const projects = workspaces.filter(w => !w.Global && !exclusions.some(x => x.WorkspaceID === w.ID && x.State !== 'inactive'));
+  const projects = workspaces.filter(w => !w.Global && !w.Gone && !exclusions.some(x => x.WorkspaceID === w.ID && x.State !== 'inactive'));
   const cells = (detail.Capabilities ?? []).filter(c => c.Op === 'exclude' && c.Scope === 'project' && c.Kind === detail.Item.Kind);
   const globalActive = detail.Placements.some(p => workspaces.find(w => w.ID === p.WorkspaceID)?.Global && (p.State === 'active' || p.State === 'drift'));
   const [project, setProject] = useState(projects[0]?.ID || 0);
@@ -115,7 +116,7 @@ function ExclusionSection({ detail, workspaces, onAction }: { detail: ItemDetail
       <fieldset><legend>Exclude for</legend>{cells.map(c => c.Supported
         ? <label key={c.Tool}><input type="checkbox" checked={tools.includes(c.Tool)} onChange={e => toggle(c.Tool, e.target.checked)} />{c.Tool}</label>
         : <Unsupported key={c.Tool} cell={c} />)}</fieldset>
-      <label>Exclude from<select value={project} onChange={e => setProject(Number(e.target.value))}>{projects.map(w => <option key={w.ID} value={w.ID}>{w.Name}</option>)}</select></label>
+      <ProjectPicker label="Exclude from" projects={projects} value={project} onChange={setProject} onAdded={onAdded} />
       <button disabled={tools.length === 0 || !project} onClick={() => onAction(request('exclude', { ItemID, WorkspaceID: project, Tools: tools }))}>Exclude from project</button>
     </>}
   </section>;

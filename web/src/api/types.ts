@@ -83,9 +83,19 @@ export interface Workspace {
   Remote: string;
   Global: boolean;
   Paths: string[];
+  /**
+   * Gone: none of Paths exists on this machine any more.
+   */
+  Gone: boolean;
   Counts: { [key: string]: number /* int */};
   TakenOver: { [key: string]: string};
   LastSessionAt: string;
+}
+/**
+ * AddWorkspace registers a folder as a project workspace.
+ */
+export interface AddWorkspace {
+  Path: string;
 }
 export interface WorkspaceItem {
   ItemID: number /* int64 */;
