@@ -8,11 +8,11 @@ import (
 	"testing"
 	"time"
 
-	"appraisal/internal/api"
-	"appraisal/internal/catalog"
-	"appraisal/internal/environment"
-	"appraisal/internal/model"
-	"appraisal/internal/store"
+	"github.com/fernandoduro/myelin/internal/api"
+	"github.com/fernandoduro/myelin/internal/catalog"
+	"github.com/fernandoduro/myelin/internal/environment"
+	"github.com/fernandoduro/myelin/internal/model"
+	"github.com/fernandoduro/myelin/internal/store"
 )
 
 func TestWorkspaceSessionActivityUsesMostSpecificPath(t *testing.T) {
@@ -45,7 +45,7 @@ func TestWorkspaceSessionActivityUsesMostSpecificPath(t *testing.T) {
 }
 
 func TestCatalogItemUsesLatestOriginWorkspaceSession(t *testing.T) {
-	st, err := store.Open(filepath.Join(t.TempDir(), "appraisal.db"))
+	st, err := store.Open(filepath.Join(t.TempDir(), "myelin.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

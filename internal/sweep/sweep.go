@@ -10,15 +10,15 @@ import (
 	"strings"
 	"time"
 
-	"appraisal/internal/card"
-	"appraisal/internal/group"
-	"appraisal/internal/link"
-	"appraisal/internal/model"
-	"appraisal/internal/scope"
-	"appraisal/internal/source/claude"
-	"appraisal/internal/source/codex"
-	"appraisal/internal/source/hermes"
-	"appraisal/internal/store"
+	"github.com/fernandoduro/myelin/internal/card"
+	"github.com/fernandoduro/myelin/internal/group"
+	"github.com/fernandoduro/myelin/internal/link"
+	"github.com/fernandoduro/myelin/internal/model"
+	"github.com/fernandoduro/myelin/internal/scope"
+	"github.com/fernandoduro/myelin/internal/source/claude"
+	"github.com/fernandoduro/myelin/internal/source/codex"
+	"github.com/fernandoduro/myelin/internal/source/hermes"
+	"github.com/fernandoduro/myelin/internal/store"
 )
 
 type Config struct {
@@ -325,7 +325,7 @@ func Status(st *store.Store, threshold float64, w io.Writer) error {
 	if err != nil {
 		return err
 	}
-	fmt.Fprintf(w, "JEV      %d judgments, %d input tokens (appraisal overhead)\n", calls, jtok)
+	fmt.Fprintf(w, "JEV      %d judgments, %d input tokens (myelin overhead)\n", calls, jtok)
 	fmt.Fprintf(w, "decisions %d, %d stale\n", len(in.Decisions), len(stale))
 	return nil
 }

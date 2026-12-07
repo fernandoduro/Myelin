@@ -11,15 +11,15 @@ import (
 	"path/filepath"
 	"time"
 
-	"appraisal/internal/catalog"
-	"appraisal/internal/link"
-	"appraisal/internal/scope"
-	"appraisal/internal/store"
-	"appraisal/internal/sweep"
-	"appraisal/internal/web"
+	"github.com/fernandoduro/myelin/internal/catalog"
+	"github.com/fernandoduro/myelin/internal/link"
+	"github.com/fernandoduro/myelin/internal/scope"
+	"github.com/fernandoduro/myelin/internal/store"
+	"github.com/fernandoduro/myelin/internal/sweep"
+	"github.com/fernandoduro/myelin/internal/web"
 )
 
-const usage = `usage: appraisal <sweep|status|serve|catalog|env> [flags]
+const usage = `usage: myelin <sweep|status|serve|catalog|env> [flags]
   sweep   read new session logs, link and judge them
   status  what was swept, skipped and judged
   serve   review and edit groups at http://127.0.0.1:7790
@@ -52,8 +52,8 @@ func main() {
 	}
 	fs := flag.NewFlagSet(cmd, flag.ExitOnError)
 	xdgData := dataHome(home, os.Getenv)
-	data := fs.String("data", filepath.Join(xdgData, "project-appraisal"), "data directory")
-	vault := fs.String("vault", os.Getenv("APPRAISAL_VAULT"), "Obsidian Vault root (opt-in connector; default $APPRAISAL_VAULT, else hoard's HOARD_VAULT_ROOT, else off)")
+	data := fs.String("data", filepath.Join(xdgData, "myelin"), "data directory")
+	vault := fs.String("vault", os.Getenv("MYELIN_VAULT"), "Obsidian Vault root (opt-in connector; default $MYELIN_VAULT, else hoard's HOARD_VAULT_ROOT, else off)")
 	threshold := fs.Float64("threshold", 0.85, "JEV probability needed to link two sessions")
 	noJudge := fs.Bool("no-judge", false, "sweep: skip JEV calls")
 	maxJudgments := fs.Int("max-judgments", 500, "sweep: JEV call budget for this run")
@@ -67,7 +67,7 @@ func main() {
 		*vault = filepath.Clean(*vault)
 	}
 
-	st, err := store.Open(filepath.Join(*data, "appraisal.db"))
+	st, err := store.Open(filepath.Join(*data, "myelin.db"))
 	if err != nil {
 		fatal(err)
 	}
@@ -180,6 +180,6 @@ func envOr(name, fallback string) string {
 }
 
 func fatal(err error) {
-	fmt.Fprintln(os.Stderr, "appraisal:", err)
+	fmt.Fprintln(os.Stderr, "myelin:", err)
 	os.Exit(1)
 }

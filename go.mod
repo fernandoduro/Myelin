@@ -1,4 +1,4 @@
-module appraisal
+module github.com/fernandoduro/myelin
 
 go 1.26.2
 
@@ -19,7 +19,7 @@ require (
 
 require (
 	github.com/BurntSushi/toml v1.6.0
-	github.com/Duro-Labs/project-appraisal/agent-inventory v0.0.0
+	github.com/fernandoduro/myelin/agent-inventory v0.0.0
 	github.com/dustin/go-humanize v1.1.0 // indirect
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/mattn/go-isatty v0.0.24 // indirect
@@ -32,6 +32,6 @@ require (
 	modernc.org/memory v1.12.1 // indirect
 )
 
-replace github.com/Duro-Labs/project-appraisal/agent-inventory => ./agent-inventory
+replace github.com/fernandoduro/myelin/agent-inventory => ./agent-inventory
 
 tool github.com/gzuidhof/tygo

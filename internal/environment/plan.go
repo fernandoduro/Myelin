@@ -7,8 +7,8 @@ import (
 	"hash"
 	"strings"
 
-	"appraisal/internal/api"
-	"appraisal/internal/catalog"
+	"github.com/fernandoduro/myelin/internal/api"
+	"github.com/fernandoduro/myelin/internal/catalog"
 )
 
 type op struct {

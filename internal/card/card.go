@@ -8,8 +8,8 @@ import (
 	"sort"
 	"strings"
 
-	"appraisal/internal/model"
-	"appraisal/internal/signals"
+	"github.com/fernandoduro/myelin/internal/model"
+	"github.com/fernandoduro/myelin/internal/signals"
 )
 
 const (

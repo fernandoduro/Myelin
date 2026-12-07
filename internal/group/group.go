@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"appraisal/internal/model"
+	"github.com/fernandoduro/myelin/internal/model"
 )
 
 type Input struct {

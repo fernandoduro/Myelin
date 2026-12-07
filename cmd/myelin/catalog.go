@@ -10,10 +10,10 @@ import (
 	"strconv"
 	"strings"
 
-	"appraisal/internal/catalog"
-	"appraisal/internal/ingest"
-	"appraisal/internal/store"
-	"github.com/Duro-Labs/project-appraisal/agent-inventory/scan"
+	"github.com/fernandoduro/myelin/agent-inventory/scan"
+	"github.com/fernandoduro/myelin/internal/catalog"
+	"github.com/fernandoduro/myelin/internal/ingest"
+	"github.com/fernandoduro/myelin/internal/store"
 )
 
 type catalogEnv struct {
@@ -38,7 +38,7 @@ func catalogMain(args []string, home, dataHome string) error {
 	}
 	codexHome := envOr("CODEX_HOME", filepath.Join(home, ".codex"))
 	return runCatalog(args, catalogEnv{
-		Home: home, DataDir: filepath.Join(dataHome, "project-appraisal"), Host: host, CodexHome: codexHome, Out: os.Stdout,
+		Home: home, DataDir: filepath.Join(dataHome, "myelin"), Host: host, CodexHome: codexHome, Out: os.Stdout,
 		Scan: scan.Config{ClaudeHome: envOr("CLAUDE_CONFIG_DIR", filepath.Join(home, ".claude")), CodexHome: codexHome,
 			CursorHome: filepath.Join(home, ".cursor"), HermesHome: envOr("HERMES_HOME", defaultHermesHome(home, dataHome)), SharedHome: filepath.Join(home, ".agents")},
 		CursorUserDirs: scan.CursorUserDirs(home),
@@ -82,7 +82,7 @@ func runCatalog(args []string, env catalogEnv) error {
 	if sub != "import" && sub != "export" && sub != "show" && len(fs.Args()) != 0 {
 		return fmt.Errorf("catalog %s takes no positional arguments", sub)
 	}
-	st, err := store.Open(filepath.Join(*data, "appraisal.db"))
+	st, err := store.Open(filepath.Join(*data, "myelin.db"))
 	if err != nil {
 		return err
 	}

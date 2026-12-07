@@ -57,7 +57,7 @@ export function SuggestDialog({ workspaceId, onClose }: { workspaceId: number; o
     }
     body = <>
       <p className="muted">{data.Folder} · detected {data.Facts.join(' ') || 'nothing'}</p>
-      {data.Untagged > 0 && <p className="muted">{data.Untagged} catalog items have no tags yet; <code>appraisal env suggest {data.Folder}</code> tags them with a model.</p>}
+      {data.Untagged > 0 && <p className="muted">{data.Untagged} catalog items have no tags yet; <code>myelin env suggest {data.Folder}</code> tags them with a model.</p>}
       {groups.length === 0 ? <p>Nothing in the catalog matches this project.</p> : groups.map(g => <fieldset key={g.title} className="suggest-group"><legend>{g.title}</legend>{g.picks.map(p => <label key={p.ItemID}>
         <input type="checkbox" disabled={p.Placed} checked={!p.Placed && chosen.has(p.ItemID)} onChange={() => toggle(p.ItemID)} />
         <strong>{p.Name}</strong> <span className="muted">{p.Kind}</span>{p.Placed && <span className="badge">placed</span>}{p.Description && <small>{p.Description}</small>}

@@ -10,11 +10,11 @@ import (
 	"strings"
 	"time"
 
-	"appraisal/internal/api"
-	"appraisal/internal/catalog"
-	"appraisal/internal/ingest"
-	"appraisal/internal/locations"
-	"github.com/Duro-Labs/project-appraisal/agent-inventory/scan"
+	"github.com/fernandoduro/myelin/agent-inventory/scan"
+	"github.com/fernandoduro/myelin/internal/api"
+	"github.com/fernandoduro/myelin/internal/catalog"
+	"github.com/fernandoduro/myelin/internal/ingest"
+	"github.com/fernandoduro/myelin/internal/locations"
 )
 
 func (e *Env) TakeOver(req api.ActionRequest) (api.ActionResult, error) {
@@ -169,7 +169,7 @@ func (e *Env) TakeOver(req api.ActionRequest) (api.ActionResult, error) {
 			if !errors.Is(err, catalog.ErrNotFound) {
 				return api.ActionResult{}, err
 			}
-			pl.warnings = append(pl.warnings, fmt.Sprintf("%s changed since the last scan; left in place (re-run appraisal catalog scan)", root))
+			pl.warnings = append(pl.warnings, fmt.Sprintf("%s changed since the last scan; left in place (re-run myelin catalog scan)", root))
 			continue
 		}
 		pl.ops = append(pl.ops, op{Kind: "remove_tree", Path: root, Detail: "in catalog as " + skill.Name, SHA: catalog.Digest(files)})

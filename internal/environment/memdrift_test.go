@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"appraisal/internal/api"
-	"appraisal/internal/catalog"
+	"github.com/fernandoduro/myelin/internal/api"
+	"github.com/fernandoduro/myelin/internal/catalog"
 )
 
 func (h *memHome) placed(item int64) (catalog.Placement, []api.DriftFile) {

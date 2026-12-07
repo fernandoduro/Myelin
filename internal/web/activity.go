@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"appraisal/internal/api"
+	"github.com/fernandoduro/myelin/internal/api"
 )
 
 func (s *Server) workspaceSessionTimes(workspaces []api.Workspace) (map[int64]time.Time, error) {

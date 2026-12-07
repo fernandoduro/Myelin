@@ -6,11 +6,11 @@ import (
 	"sync"
 	"testing"
 
-	"appraisal/internal/store"
+	"github.com/fernandoduro/myelin/internal/store"
 )
 
 func TestConcurrentPutVersionOnTwoConnectionsBothSucceed(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "appraisal.db")
+	path := filepath.Join(t.TempDir(), "myelin.db")
 	cats := make([]*Catalog, 2)
 	for i := range cats {
 		st, err := store.Open(path)

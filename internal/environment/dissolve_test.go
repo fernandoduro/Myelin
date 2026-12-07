@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"appraisal/internal/api"
-	"appraisal/internal/catalog"
-	"appraisal/internal/ingest"
+	"github.com/fernandoduro/myelin/internal/api"
+	"github.com/fernandoduro/myelin/internal/catalog"
+	"github.com/fernandoduro/myelin/internal/ingest"
 )
 
 func commitAll(t *testing.T, dir, message string) {

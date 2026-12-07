@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"appraisal/internal/api"
+	"github.com/fernandoduro/myelin/internal/api"
 )
 
 func claimedFmt(t *testing.T) (*hookHome, int64, string, string, string) {

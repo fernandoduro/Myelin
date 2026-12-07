@@ -14,20 +14,20 @@ import (
 	"strings"
 	"time"
 
-	"appraisal/internal/api"
-	"appraisal/internal/catalog"
-	"appraisal/internal/locations"
+	"github.com/fernandoduro/myelin/internal/api"
+	"github.com/fernandoduro/myelin/internal/catalog"
+	"github.com/fernandoduro/myelin/internal/locations"
 )
 
-const ProbePrefix = "appraisal-probe-"
-const ProbePrompt = `List the name of every skill available to you whose name starts with "appraisal-probe-". Print one name per line and nothing else. Do not run any tools.`
+const ProbePrefix = "myelin-probe-"
+const ProbePrompt = `List the name of every skill available to you whose name starts with "myelin-probe-". Print one name per line and nothing else. Do not run any tools.`
 const LoadedPrompt = `List the name of every skill available to you. Print one name per line and nothing else. Do not run any tools.`
 
 const (
 	probeAction  = "probe"
 	probeFile    = "probe.json"
 	probeTimeout = 10 * time.Minute
-	probeNote    = "Confirmed by appraisal env probe-locations: each tool listed the probe skill written to the folder."
+	probeNote    = "Confirmed by myelin env probe-locations: each tool listed the probe skill written to the folder."
 )
 
 type Runner struct {
@@ -171,14 +171,14 @@ func (e *Env) ProbeStart(cfg ProbeConfig, req api.ActionRequest) (api.ActionResu
 			return api.ActionResult{}, state, err
 		}
 		canaries = append(canaries, filepath.Join(dir, "SKILL.md"))
-		body := fmt.Sprintf("---\nname: %[1]s%[2]s\ndescription: Location probe %[2]s for project-appraisal. Not a working skill.\n---\n# Probe %[2]s\n", ProbePrefix, c.ID)
+		body := fmt.Sprintf("---\nname: %[1]s%[2]s\ndescription: Location probe %[2]s for myelin. Not a working skill.\n---\n# Probe %[2]s\n", ProbePrefix, c.ID)
 		pl.ops = append(pl.ops, op{Kind: "write", Path: filepath.Join(dir, "SKILL.md"), Content: []byte(body), Mode: 0o644})
 	}
 	for _, r := range cfg.Runners {
 		pl.commands = append(pl.commands, strings.Join(r.argv(strconv.Quote(ProbePrompt)), " "))
 	}
 	pl.warnings = append(pl.warnings,
-		"Cursor: open "+cfg.Workspace+" in Cursor, paste the prompt below into an Agent chat, save the reply to a file, then run appraisal env probe-finish <run> --cursor-answer FILE",
+		"Cursor: open "+cfg.Workspace+" in Cursor, paste the prompt below into an Agent chat, save the reply to a file, then run myelin env probe-finish <run> --cursor-answer FILE",
 		ProbePrompt)
 	e.mu.Lock()
 	defer e.mu.Unlock()

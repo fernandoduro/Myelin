@@ -1,8 +1,8 @@
 package environment
 
 import (
-	"appraisal/internal/api"
-	"appraisal/internal/locations"
+	"github.com/fernandoduro/myelin/internal/api"
+	"github.com/fernandoduro/myelin/internal/locations"
 )
 
 var (

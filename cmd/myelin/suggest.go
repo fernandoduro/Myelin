@@ -11,9 +11,9 @@ import (
 	"strings"
 	"time"
 
-	"appraisal/internal/api"
-	"appraisal/internal/environment"
-	"appraisal/internal/suggest"
+	"github.com/fernandoduro/myelin/internal/api"
+	"github.com/fernandoduro/myelin/internal/environment"
+	"github.com/fernandoduro/myelin/internal/suggest"
 )
 
 const (
@@ -135,9 +135,9 @@ func suggestFor(e *environment.Env, o suggestOptions, w io.Writer) error {
 	case len(todo) == 0:
 		fmt.Fprintln(w, "Everything suggested is already placed.")
 	case wsErr != nil:
-		fmt.Fprintf(w, "%s is not a catalog workspace yet: run `appraisal catalog scan --workspace %s`, then suggest again to place these.\n", folder, folder)
+		fmt.Fprintf(w, "%s is not a catalog workspace yet: run `myelin catalog scan --workspace %s`, then suggest again to place these.\n", folder, folder)
 	case !o.apply:
-		fmt.Fprintf(w, "To place the %d suggested item(s): appraisal env suggest %s --apply%s\n", len(todo), folder, map[bool]string{true: " --all"}[o.all])
+		fmt.Fprintf(w, "To place the %d suggested item(s): myelin env suggest %s --apply%s\n", len(todo), folder, map[bool]string{true: " --all"}[o.all])
 	default:
 		for _, p := range todo {
 			id, err := e.Catalog.ItemIDByKey(p.Key)

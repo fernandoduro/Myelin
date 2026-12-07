@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"strings"
 
-	"appraisal/internal/api"
-	"appraisal/internal/backup"
-	"appraisal/internal/catalog"
+	"github.com/fernandoduro/myelin/internal/api"
+	"github.com/fernandoduro/myelin/internal/backup"
+	"github.com/fernandoduro/myelin/internal/catalog"
 )
 
 func (e *Env) Do(req api.ActionRequest) (api.ActionResult, error) {

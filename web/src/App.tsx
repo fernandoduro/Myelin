@@ -25,7 +25,7 @@ export function App() {
   };
   return <ApiContext.Provider value={http}>
     <header className="app-header">
-      <strong>Project appraisal</strong>
+      <strong>Myelin</strong>
       <nav aria-label="Main">
         <button aria-current={route === 'sessions' ? 'page' : undefined} onClick={() => navigate('sessions')}>Sessions</button>
         <button aria-current={route === 'catalog' ? 'page' : undefined} onClick={() => navigate('catalog')}>Catalog</button>

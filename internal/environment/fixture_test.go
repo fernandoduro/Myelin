@@ -7,12 +7,12 @@ import (
 	"path/filepath"
 	"testing"
 
-	"appraisal/internal/api"
-	"appraisal/internal/backup"
-	"appraisal/internal/catalog"
-	"appraisal/internal/envfs"
-	"appraisal/internal/locations"
-	"appraisal/internal/store"
+	"github.com/fernandoduro/myelin/internal/api"
+	"github.com/fernandoduro/myelin/internal/backup"
+	"github.com/fernandoduro/myelin/internal/catalog"
+	"github.com/fernandoduro/myelin/internal/envfs"
+	"github.com/fernandoduro/myelin/internal/locations"
+	"github.com/fernandoduro/myelin/internal/store"
 )
 
 var testTable = locations.Table{Locations: []locations.Location{
@@ -49,7 +49,7 @@ func newFixture(t *testing.T) *fixture {
 			t.Fatal(err)
 		}
 	}
-	st, err := store.Open(filepath.Join(t.TempDir(), "appraisal.db"))
+	st, err := store.Open(filepath.Join(t.TempDir(), "myelin.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

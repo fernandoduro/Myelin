@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"appraisal/internal/api"
+	"github.com/fernandoduro/myelin/internal/api"
 )
 
 func TestRuleDriftStatuses(t *testing.T) {
@@ -45,7 +45,7 @@ func TestRuleDriftStatuses(t *testing.T) {
 		}, want: "missing"},
 		"malformed": {change: func(t *testing.T, path string) {
 			t.Helper()
-			if err := os.WriteFile(path, []byte("<!-- appraisal:item x -->\n"), 0o600); err != nil {
+			if err := os.WriteFile(path, []byte("<!-- myelin:item x -->\n"), 0o600); err != nil {
 				t.Fatal(err)
 			}
 		}, want: "unreadable"},
@@ -125,7 +125,7 @@ func TestRevertUnreadableRuleRefused(t *testing.T) {
 	ref := f.ingestRules("runtime/codex.md", path, "Codex")["rule:runtime/codex.md"]
 	f.ok(f.env.Activate(api.ActionRequest{Action: api.ActionMakeGlobal, ItemID: ref.ItemID, Tools: []string{"Codex"}}))
 	target := filepath.Join(f.homes.Codex, "AGENTS.md")
-	if err := os.WriteFile(target, []byte("<!-- appraisal:item x -->\n"), 0o644); err != nil {
+	if err := os.WriteFile(target, []byte("<!-- myelin:item x -->\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	res, err := f.env.RevertDrift(api.ActionRequest{Action: api.ActionRevertDrift, ItemID: ref.ItemID, WorkspaceID: f.global})

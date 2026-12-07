@@ -162,3 +162,19 @@ func TestCopyTreeRefusesAnExistingDestinationAndKeepsADanglingLink(t *testing.T)
 		t.Fatal("copied over an existing destination")
 	}
 }
+
+func TestSetBlockReplacesLegacyBlock(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "exclude")
+	os.WriteFile(file, []byte("*.log\n"+legacyBlockStart+"\n/old/\n"+legacyBlockEnd+"\n"), 0o644)
+	if err := SetBlock(file, []string{"/new/"}); err != nil {
+		t.Fatal(err)
+	}
+	body, _ := os.ReadFile(file)
+	if want := "*.log\n" + BlockStart + "\n/new/\n" + BlockEnd + "\n"; string(body) != want {
+		t.Fatalf("got %q", body)
+	}
+	os.WriteFile(file, []byte(legacyBlockStart+"\n/x/\n"+BlockEnd+"\n"), 0o644)
+	if err := SetBlock(file, nil); err == nil || !strings.Contains(err.Error(), legacyBlockEnd) {
+		t.Fatalf("legacy start closed by current end: %v", err)
+	}
+}

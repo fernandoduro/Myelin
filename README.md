@@ -1,108 +1,172 @@
-# project-appraisal
+# myelin
 
-Measures where AI spend goes. `appraisal sweep` reads every local Claude Code, Codex and Hermes session, links sessions that are the same piece of work, and totals their tokens per group. `appraisal serve` opens a local page to merge, split, nest and rename groups; totals recalculate on every edit.
+Myelin is the coating on nerve fibres that makes signals travel faster and cost less. The brain lays it down along the paths it actually uses. This tool does the same for AI coding agents.
 
-The **Environment** view lists the skills, rules, memories, hooks and plugins found in each workspace and in the catalog. It shows which files are already in the catalog, which are built into a tool, and why a file was not ingested. Catalog items can have several versions from this machine or imported inventories, with origins and file diffs. Catalog scanning and browsing do not change the agent files on disk. The Environment view also acts on them: it activates skills globally or per project, shows drift between the catalog and the files on disk, takes a workspace over and restores backups. Every action shows a dry run first. Applied actions are backed up under the data folder's `backups/`, and backups are never pruned. Nothing is written until the location table in `internal/locations/locations.json` has been confirmed by `appraisal env probe-locations`.
+**myelin** shows what your Claude Code, Codex, Cursor and Hermes sessions cost in tokens, per piece of work. It also controls which skills, rules, memories, hooks and plugins each workspace loads, so an agent carries only what helps the task in front of it.
 
-Sessions default to most recent activity in each group tree, with a Most tokens option. Environment workspaces and Catalog items default to recent session activity, with a Name option. Workspace activity uses the latest session whose working directory is inside that project; a catalog item uses the latest activity in a workspace where an origin was recorded. Global stays first in the workspace list, and entries without matching sessions follow dated entries.
+- **Measure.** `myelin sweep` reads every local session, links the sessions that belong to the same piece of work (a resumed chat, a shared branch or PR, the same note), and totals their tokens per group. `myelin serve` opens a local page where you merge, split, nest and rename groups; totals recalculate on every edit.
+- **Rewire.** Every skill, rule, memory, hook and plugin goes into one catalog with its versions and origins. Activate an item globally or for one project, exclude a global item from a project, apply a saved profile to a new repo, or let `suggest` pick items from the project's stack. Nobody hand-edits settings files to switch things on or off.
 
-    make build                     # builds web assets with Node, then the Go binary
-    go build -o appraisal ./cmd/appraisal  # also works with committed web assets; no Node needed
-    ./appraisal sweep              # incremental; JEV judges uncertain pairs (budget --max-judgments, default 500)
-    ./appraisal sweep --no-judge   # rules only, no network
-    ./appraisal status
-    ./appraisal catalog scan       # scans this machine and configured set-repo branches into the database
-    ./appraisal catalog import FILE.json
-    ./appraisal catalog status
-    ./appraisal serve              # http://127.0.0.1:7790
-    ./appraisal env workspaces
-    ./appraisal env action '{"Action":"make_global","ItemID":12}'   # dry run; add --apply to write
-    ./appraisal env take-over global                                 # dry run; add --apply to write
-    ./appraisal env update-sources                                   # dry run; add --apply to write
-    ./appraisal env backups
-    ./appraisal env restore RUN --apply
+Everything runs locally. The web UI binds to loopback only.
+
+## Safety model
+
+myelin edits the files your agents load, so it is built to be safe to point at a real setup:
+
+- Every change is a dry run first. In the UI, apply sends the dry run's digest, and a plan that changed since you reviewed it is refused. In the CLI, pass the printed digest back with `--expect`.
+- Every applied action is backed up under the data folder's `backups/` before anything is written, and `myelin env restore RUN` puts it back. Backups are never pruned.
+- myelin owns only what it wrote: exact config entries, marked blocks, recorded files. Text outside its markers, and entries it did not create, are never touched. When an owned item changes on disk, myelin reports drift, and you choose between adopting the change and reverting it.
+- Files are written atomically. Each target is rechecked by sha256 right before the rename, and symlinks are never written through.
+- Nothing is written until the per-machine location table (`internal/locations/locations.json`) has been confirmed with `myelin env probe-locations`.
+- Scanning and browsing the catalog never change agent files.
+
+## Build
+
+Requires Go 1.26+. Node is only needed to rebuild the web UI, because the built assets are committed.
+
+    go build -o myelin ./cmd/myelin    # uses the committed web assets
+    make build                          # rebuilds the web UI (Node), then the binary
+    make test                           # Go tests for both modules, then the UI tests
+
+## Quick start
+
+    ./myelin sweep --no-judge      # read every session; rules-only linking, no network
+    ./myelin status                # token totals per group
+    ./myelin catalog scan          # put this machine's skills, rules, memories, hooks and plugins in the catalog
+    ./myelin serve                 # http://127.0.0.1:7790
+
+`myelin sweep` without `--no-judge` asks a model to judge the session pairs the rules cannot settle (TypeSafe JEV, with `--max-judgments` as the budget, default 500). See [Privacy](#privacy) for what that sends.
+
+## Sessions
+
+Sessions are grouped by piece of work. Each group shows token totals by provider and model, with a drill-down to its sessions. Automatic links are certain evidence only: a continuation or resume, a shared PR or issue, a shared non-default branch, a shared Vault note, or a Hermes session started from a Claude session in the same folder. Your edits (merge, split, detach, nest, rename, unlink) are stored as decisions and win over automatic links on every later sweep.
+
+Groups sort by most recent activity, or by most tokens. Token counts are usage as recorded by each tool, deduplicated per API request. They are not a bill.
+
+## Environment
+
+The **Environment** view lists the skills, rules, memories, hooks and plugins found in each workspace and in the catalog. It shows which files are already in the catalog, which are built into a tool, and why a file was not ingested. A catalog item can have several versions, from this machine or from imported inventories, with their origins and file diffs.
+
+From the same view you activate items globally or per project, see drift between the catalog and the files on disk, take a workspace over, and restore backups. Workspaces and catalog items sort by recent session activity, or by name.
 
 ## Command line
 
 Everything the Environment view does is also a command. Items are named by catalog key (`skill:NAME`, `rule:RULES.md#SECTION`, `plugin:NAME@MARKET`) or ID; workspaces by `global`, ID or path. Changes are dry runs until `--apply`.
 
-    ./appraisal catalog list [--kind skill]               # every catalog item with its tools and description
-    ./appraisal catalog show skill:NAME                   # the item's latest version in full
-    ./appraisal env status global                         # every item in a workspace and its state
-    ./appraisal env imports /path/to/project              # only what is placed there
-    ./appraisal env activate skill:NAME /path/to/project  # add to a project (or make global with `global`); --tools Claude,Codex
-    ./appraisal env deactivate skill:NAME global
-    ./appraisal env blank /path/to/project                # exclude every active Global item that has a per-project switch
-    ./appraisal env blank /path/to/project --undo         # lift those exclusions
-
-`suggest` reads a folder's manifests (composer.json, package.json, go.mod, Cargo.toml, pyproject.toml, Gemfile, Docker files, WordPress headers, the git remote) into facts such as `laravel react go github`, and lists the Global skills and rules whose tags fit: `core` (any project), `stack:<x>` (only with x), `needs:git|github|docker`, `extra` (listed, placed only with `--all`), `personal` and `skip` (never). Tags live in `$XDG_CONFIG_HOME/project-appraisal/tags.tsv`, one line per item: `kind<TAB>id<TAB>tags<TAB>source`, where id is the skill name, `rules/<section>` or `runtime/<tool>`. Items without a line are tagged once by Claude Haiku (source `auto`; `--no-model` skips it); `--scope brief.md` also asks it which technologies a written brief implies. `--apply` places the suggestions in the folder's workspace.
-
-    ./appraisal env suggest /path/to/project [--stack laravel,github] [--scope brief.md] [--apply [--all]]
-
-In the web UI, a project workspace's **Suggest** button shows the same list from the workspace folder and adds the checked items to the project with their tools. It reads the tags file but never calls the model, so untagged items are counted, not tagged; run the command once to tag them.
+    ./myelin catalog list [--kind skill]                # every catalog item with its tools and description
+    ./myelin catalog show skill:NAME                    # the item's latest version in full
+    ./myelin catalog import FILE.json                   # a teammate's inventory (see agent-inventory/)
+    ./myelin env workspaces
+    ./myelin env status global                          # every item in a workspace and its state
+    ./myelin env imports /path/to/project               # only what is placed there
+    ./myelin env activate skill:NAME /path/to/project   # add to a project (or `global`); --tools Claude,Codex
+    ./myelin env deactivate skill:NAME global
+    ./myelin env blank /path/to/project                 # exclude every Global item that has a per-project switch
+    ./myelin env blank /path/to/project --undo
+    ./myelin env take-over global                       # claim what is already there
+    ./myelin env update-sources                         # pull edits from edit locations
+    ./myelin env backups
+    ./myelin env restore RUN --apply
 
 `blank` reports each item it keeps because its tool has no per-project switch (Codex skills, Cursor). MCP servers, agents and Codex features are not catalog items and are not switched off.
 
-## Hermes
+### Suggest
 
-Hermes is a fourth skill tool. A Global Hermes skill is copied into `~/.agents/hermes-skills`, the folder Hermes reads through `skills.external_dirs`; a project one into `<ws>/.hermes/skills`, which Hermes loads only in repos trusted with `hermes skills trust`. The `hermes-skills` set repo is dissolved like the others (`appraisal env dissolve-sets`): every branch's skills, linked ones included, are kept as catalog versions before its `.git` is removed. Hermes switches skills off per profile, not per folder, so a Hermes skill cannot be excluded from one project. Hermes hooks, memories and `SOUL.md` are not placed by the catalog.
+`suggest` reads a folder's manifests (composer.json, package.json, go.mod, Cargo.toml, pyproject.toml, Gemfile, Docker files, WordPress headers, the git remote) into facts such as `laravel react go github`. It then lists the Global skills and rules whose tags fit:
 
-## Profiles and sharing
+| Tag | Placed |
+|---|---|
+| `core` | in any project |
+| `stack:<x>` | only when the project uses x |
+| `needs:git`, `needs:github`, `needs:docker` | only when the project has it |
+| `extra` | listed, placed only with `--all` |
+| `personal`, `skip` | never |
 
-A profile is a named set of placements: `save` records what is active in a workspace, `apply` places the same items with the same tools in another workspace (skipping what is already there), and `remove` deactivates them. Profiles are JSON files under the data folder's `profiles/`.
+Tags live in `$XDG_CONFIG_HOME/myelin/tags.tsv`, one line per item: `kind<TAB>id<TAB>tags<TAB>source`, where id is the skill name, `rules/<section>` or `runtime/<tool>`. Claude Haiku, run through the `claude` CLI, tags each item that has no line once (source `auto`; `--no-model` skips this). `--scope brief.md` also asks it which technologies a written brief implies.
 
-    ./appraisal env profile save web /path/to/project --apply
-    ./appraisal env profile apply web /path/to/other-project --apply
-    ./appraisal env profile remove web /path/to/other-project --apply
-    ./appraisal env profile list | show web
+    ./myelin env suggest /path/to/project [--stack laravel,github] [--scope brief.md] [--apply [--all]]
 
-`catalog export FILE` writes the skills and `RULES.md` sections active in Global as an `agent-inventory/2` file, with secrets masked by the scanner's redaction, for a teammate's `catalog import`. A teammate's whole setup comes the other way through `agent-inventory`.
+In the web UI, a project workspace's **Suggest** button shows the same list and adds the checked items to the project. It never calls the model, so it only counts untagged items; run the command once to tag them.
 
-## Edit locations
+### Profiles and sharing
 
-An item can have an edit location: a folder you edit directly for a skill, or the script file for a hook. Set it from the item panel (`Edit location`, then `Set edit location`) or with `appraisal env action '{"Action":"set_source","ItemID":12,"Path":"/path/to/folder"}'`. The catalog row shows `newer in source` when that location differs from the catalog version, and a placement shows `Update from source` when it is behind.
+A profile is a named set of placements. `save` records what is active in a workspace, `apply` places the same items with the same tools in another workspace (skipping what is already there), and `remove` deactivates them. Profiles are JSON files under the data folder's `profiles/`.
 
-`appraisal env update-sources` reviews every placement that is behind its edit location and updates them; add `--apply` to write. Choosing a skill version for a placement pins it, so it stops following the source. `Follow source` (`follow_source`) unpins it.
+    ./myelin env profile save web /path/to/project --apply
+    ./myelin env profile apply web /path/to/other-project --apply
+    ./myelin env profile remove web /path/to/other-project --apply
+    ./myelin env profile list | show web
 
-## Hooks
+`myelin catalog export FILE` writes the skills and `RULES.md` sections active in Global as an `agent-inventory/2` file, with secrets masked, for a teammate's `catalog import`. To bring in a teammate's whole setup, use [`agent-inventory`](agent-inventory/README.md).
 
-Global hook placements manage individual entries in Claude's `settings.json` and Codex's `hooks.json`. Cursor hooks and project hook placements are not supported yet. Ownership is the exact recorded entry bytes, event and matcher; no tag is added to the config. The hook's edit location is its script file, which stays where it is edited. Updating from source saves a script version and changes a config entry only if its command still runs another copy.
+### Edit locations
 
-`Take over hooks` claims scanned entries in place, so existing hooks keep running during the action. It removes unmanaged entries without a script and refuses entries whose script exists but is absent from the catalog until the next scan. An owned entry can drift as `missing`, `changed`, `reformatted`, `duplicated` or `unreadable`; use Adopt drift to record the current entry or Revert drift to restore the recorded bytes. Codex requires trust again for new or moved hook entries, and the app does not trust them itself.
+An item can have an edit location: a folder you edit directly for a skill, or the script file for a hook. Set it from the item panel or with `myelin env action '{"Action":"set_source","ItemID":12,"Path":"/path/to/folder"}'`. The catalog shows `newer in source` when that location differs from the catalog version, and a placement shows `Update from source` when it is behind.
 
-The CLI equivalent is `appraisal env take-over global --kind hook` for a dry run, or `appraisal env take-over global --kind hook --apply` to write.
+`myelin env update-sources` updates every placement that is behind its edit location. Choosing a version for a placement pins it, so it stops following the source; `Follow source` unpins it.
 
-## Rules
+## What each kind manages
 
-Global rules live as marked blocks (`<!-- appraisal:item <key> -->` … `<!-- /appraisal:item -->`): one block per rule in Codex's `~/.codex/AGENTS.md`, and one file per rule in Claude's `~/.claude/rules/`, so a project can exclude a single rule from Claude. Project rules are blocks in each worktree's `CLAUDE.md` (Claude) or `AGENTS.md` (Codex, Cursor), and `.mdc` rules are files in `.cursor/rules/`. Text outside the markers is never touched, a tracked target is refused, and a target the catalog creates is added to `.git/info/exclude`.
+### Skills
 
-A rule's edit location is a file, or one section of a sectioned `RULES.md` written as `path#section`. `Take over rules` replaces the `rules-build` output: it needs `CLAUDE.md` to import only `RULES.md` and the Claude runtime note, and `AGENTS.md` to equal the generator's output; otherwise it refuses with nothing written. `appraisal env update-rules` follows whole section files: a new section becomes a Global rule for its siblings' tools, a deleted one is deactivated, and changed text is written into every block. Owned blocks drift as `changed`, `missing` or `unreadable`. Global Cursor rules and Codex execution-policy `.rules` files are not managed.
+Skills are copied into each tool's skill folder, globally or per project. Project paths are added to the repo's `.git/info/exclude`, never to `.gitignore`.
 
-    ./appraisal env take-over global --kind rule       # dry run; add --apply to write
-    ./appraisal env update-rules                       # dry run; add --apply to write
+### Rules
 
-## Plugins and project exclusion
+Global rules live as marked blocks (`<!-- myelin:item <key> -->` … `<!-- /myelin:item -->`): one block per rule in Codex's `~/.codex/AGENTS.md`, and one file per rule in Claude's `~/.claude/rules/`, so a project can exclude a single rule from Claude. Project rules are blocks in each worktree's `CLAUDE.md` (Claude) or `AGENTS.md` (Codex, Cursor), and `.mdc` rules are files in `.cursor/rules/`. A tracked target is refused, and a target myelin creates is added to `.git/info/exclude`.
 
-Claude plugins are switched by members of `enabledPlugins`: Global placements own a member in `~/.claude/settings.json`, project placements one in each worktree's `.claude/settings.local.json`. Ownership is the exact member; every other byte of the file, including hook entries, is left as it is. Codex and Cursor plugins are not managed. `Take over plugins` claims each `true` member naming an installed catalog plugin in place, without writing; `false` members are listed and left alone. An owned member drifts as `missing`, `changed` or `unreadable`.
+A rule's edit location is a file, or one section of a sectioned `RULES.md` written as `path#section`. `myelin env update-rules` follows whole section files: a new section becomes a Global rule for its siblings' tools, a deleted one is deactivated, and changed text is written into every block. `Take over rules` replaces a generated `AGENTS.md` (one starting with `<!-- Generated by rules-build`), and refuses with nothing written when the files do not match that layout. Owned blocks drift as `changed`, `missing` or `unreadable`. Global Cursor rules and Codex execution-policy `.rules` files are not managed.
 
-An item active in Global can be excluded from one project with `Exclude from project`, for the tools whose capability the item panel shows as supported: a Claude plugin gets `"<plugin>": false` in `enabledPlugins`, a Claude skill `"<skill>": "off"` in `skillOverrides`, a Global Claude rule the path of its file in `claudeMdExcludes`. All three go into the project's `.claude/settings.local.json`; a tracked copy of that file is refused, and an untracked one is added to `.git/info/exclude`. Memories are reported unsupported. Without `--tools`, an exclusion covers the item's Global tools that have a switch. `Undo exclusion` removes what the exclusion added. The capability table is at `GET /api/capabilities`.
+    ./myelin env take-over global --kind rule
+    ./myelin env update-rules
 
-    ./appraisal env take-over global --kind plugin                    # dry run; add --apply to write
-    ./appraisal env exclude plugin:NAME@MARKET /path/to/project      # dry run; add --apply to write
-    ./appraisal env unexclude plugin:NAME@MARKET /path/to/project --apply
+### Hooks
 
-## Memories
+Global hook placements manage individual entries in Claude's `settings.json` and Codex's `hooks.json`; Cursor hooks and project hook placements are not supported yet. Ownership is the exact recorded entry bytes, event and matcher, so no tag is added to the config. A hook's edit location is its script file.
 
-Memory placements manage Claude project memories: one file in the project's memory folder under `~/.claude/projects/<key>/memory/` and the one line in `MEMORY.md` that links it. Claude keeps one memory folder per git repository, so all worktrees of a project share it. Claude has no global memory folder, and Codex and Cursor memories are not supported. A project whose settings move the memory folder (`autoMemoryDirectory`) is refused. A memory file the catalog does not own is never drift and is never removed, and hand-written index lines and prose keep their bytes. Adding a memory creates the folder and `MEMORY.md` when they are missing; deactivating removes the owned file and line, and removes `MEMORY.md` only if the catalog created it and it is now empty. Folders are left in place.
+`Take over hooks` claims scanned entries in place, so existing hooks keep running during the action. It removes unmanaged entries without a script, and refuses entries whose script is not in the catalog yet. An owned entry drifts as `missing`, `changed`, `reformatted`, `duplicated` or `unreadable`. Codex asks you to trust new or moved hook entries again; myelin does not trust them on your behalf.
 
-`Take over memories` on a project claims the scanned memory files and their index lines in place and writes nothing; files the last scan has not seen are listed and stay unmanaged until a rescan. An owned memory can drift as `missing` or `changed`, and its line as `missing`, `reworded`, `duplicated` or `unreadable`. Every write and claim rechecks its file and the index right before it happens and fails the run if a session changed them since the plan; a session that writes in the instant between the recheck and the write can still lose that write, and the backup run holds the previous bytes.
+    ./myelin env take-over global --kind hook
 
-Apply sends the dry run's digest, so a plan that changed since the review is refused. In the CLI, a dry run prints `digest <hex>`; pass it back with `--expect`: `appraisal env take-over /path/to/project --kind memory`, then `appraisal env take-over /path/to/project --kind memory --apply --expect <hex>`.
+### Plugins and project exclusion
 
-Reads `~/.claude/projects` plus any archived copies unpacked to `<data>/archives/claude/<name>/projects` (a session already present live is never replaced by its archived copy), `$CODEX_HOME` (default `~/.codex`) and every Hermes profile `state.db` under `$HERMES_HOME` (default `$XDG_DATA_HOME/hermes` if present, else `~/.hermes`), all read-only. Writes only `$XDG_DATA_HOME/project-appraisal/appraisal.db` (default `~/.local/share/project-appraisal/`).
+Claude plugins are switched through members of `enabledPlugins`: Global placements own a member in `~/.claude/settings.json`, project placements one in each worktree's `.claude/settings.local.json`. Every other byte of those files is left as it is. Codex and Cursor plugins are not managed.
 
-Optional Obsidian Vault connector following the [hoard](https://github.com/Duro-Labs/hoard) layout: it groups non-code sessions by Vault subject folder and links sessions that wrote the same Vault note. The root comes from `--vault <root>`, `APPRAISAL_VAULT=<root>`, or hoard's `HOARD_VAULT_ROOT`; off by default. Only session cards (prompt excerpts, file names, branch) are sent to TypeSafe JEV; the key comes from `TYPESAFE_API_KEY` or Hermes's `.env`.
+An item active in Global can be excluded from one project, for each tool that has a per-project switch: a Claude plugin gets `"<plugin>": false` in `enabledPlugins`, a Claude skill `"<skill>": "off"` in `skillOverrides`, and a Global Claude rule gets the path of its file in `claudeMdExcludes`. All three go into the project's `.claude/settings.local.json`. A tracked copy of that file is refused, and an untracked one is added to `.git/info/exclude`. `GET /api/capabilities` lists which switches exist.
 
-Token counts are usage as recorded by each tool, deduplicated per API request. They are not a bill: cost (phase 2) is applied later per model and plan.
+    ./myelin env take-over global --kind plugin
+    ./myelin env exclude plugin:NAME@MARKET /path/to/project
+    ./myelin env unexclude plugin:NAME@MARKET /path/to/project --apply
 
-`agent-inventory/` is a standalone Go module that writes one machine's agent setup to a JSON file for importing into the catalog; see its README.
+### Memories
+
+Memory placements manage Claude project memories: one file in the project's memory folder under `~/.claude/projects/<key>/memory/`, plus the line in `MEMORY.md` that links it. Claude keeps one memory folder per git repository, so all worktrees of a project share it. A memory file myelin does not own is never drift and is never removed, and hand-written index lines keep their bytes. Codex and Cursor memories are not supported.
+
+`Take over memories` claims a project's scanned memory files and index lines in place and writes nothing. A session that writes a memory in the instant between myelin's recheck and its write can lose that write; the backup run keeps the previous bytes.
+
+    ./myelin env take-over /path/to/project --kind memory                     # prints digest <hex>
+    ./myelin env take-over /path/to/project --kind memory --apply --expect <hex>
+
+### Hermes
+
+A Global Hermes skill is copied into `~/.agents/hermes-skills`, the folder Hermes reads through `skills.external_dirs`. A project skill goes into `<workspace>/.hermes/skills`, which Hermes loads only in repos trusted with `hermes skills trust`. Hermes switches skills off per profile, not per folder, so a Hermes skill cannot be excluded from one project. Hermes hooks, memories and `SOUL.md` are not placed.
+
+## Privacy
+
+**Reads, read-only:** `~/.claude/projects` (plus archived copies unpacked to `<data>/archives/claude/<name>/projects`), `$CODEX_HOME` (default `~/.codex`), and every Hermes profile `state.db` under `$HERMES_HOME` (default `$XDG_DATA_HOME/hermes` if present, else `~/.hermes`).
+
+**Writes:** its database at `$XDG_DATA_HOME/myelin/myelin.db` (default `~/.local/share/myelin/`), backups and profiles next to it, and the agent files you apply actions to.
+
+**Sends:**
+- Only when you sweep without `--no-judge`: session cards (prompt excerpts, file names, branch) for uncertain pairs, sent to TypeSafe JEV. The key comes from `TYPESAFE_API_KEY` or Hermes's `.env`.
+- Only from `myelin env suggest`: the names and descriptions of untagged items, and the `--scope` brief if you pass one, sent to Claude Haiku through your local `claude` CLI. `--no-model` turns this off.
+
+**Obsidian Vault connector (optional):** sessions that worked in a Vault following the [hoard](https://github.com/Duro-Labs/hoard) layout are grouped by subject folder, and sessions that wrote the same note are linked. The root comes from `--vault`, `MYELIN_VAULT`, or hoard's `HOARD_VAULT_ROOT`. It is off when none is set.
+
+## Upgrading from project-appraisal
+
+myelin was called project-appraisal. It still recognizes the old `<!-- appraisal:item … -->` rule markers and `# >>> project-appraisal` exclude blocks, and rewrites them with the new names the next time it writes that block. Move your data folder from `~/.local/share/project-appraisal/` to `~/.local/share/myelin/` and rename `appraisal.db` in it to `myelin.db`, move `~/.config/project-appraisal/tags.tsv` to `~/.config/myelin/tags.tsv`, and set `MYELIN_VAULT` instead of `APPRAISAL_VAULT`.
+
+## License
+
+[MIT](LICENSE)

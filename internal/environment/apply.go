@@ -7,10 +7,10 @@ import (
 	"os"
 	"path/filepath"
 
-	"appraisal/internal/api"
-	"appraisal/internal/catalog"
-	"appraisal/internal/envfs"
-	"appraisal/internal/ingest"
+	"github.com/fernandoduro/myelin/internal/api"
+	"github.com/fernandoduro/myelin/internal/catalog"
+	"github.com/fernandoduro/myelin/internal/envfs"
+	"github.com/fernandoduro/myelin/internal/ingest"
 )
 
 func (e *Env) apply(p *plan, req api.ActionRequest, res api.ActionResult) (api.ActionResult, error) {
@@ -209,7 +209,7 @@ func execute(o op) (string, error) {
 		return "", nil
 	case "copy_in":
 		parent := filepath.Dir(o.Path)
-		copy, err := os.MkdirTemp(parent, "."+filepath.Base(o.Path)+".appraisal-copy-")
+		copy, err := os.MkdirTemp(parent, "."+filepath.Base(o.Path)+".myelin-copy-")
 		if err != nil {
 			return "", err
 		}

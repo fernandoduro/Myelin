@@ -2,17 +2,17 @@
 set -euo pipefail
 port=${1:-7797}
 repo=$(cd "$(dirname "$0")/../.." && pwd)
-tmp=$(mktemp -d "${TMPDIR:-/tmp}/appraisal-e2e.XXXXXX")
-edit=${E2E_EDIT_DIR:-${TMPDIR:-/tmp}/appraisal-e2e-edit-$$}
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/myelin-e2e.XXXXXX")
+edit=${E2E_EDIT_DIR:-${TMPDIR:-/tmp}/myelin-e2e-edit-$$}
 case $edit in
-  "${TMPDIR:-/tmp}"/appraisal-e2e-edit-*/*|*/..|*/../*|*/.|*/./*) echo "refusing E2E_EDIT_DIR=$edit: must be a direct child of ${TMPDIR:-/tmp} named appraisal-e2e-edit-*" >&2; rm -rf -- "$tmp"; exit 1 ;;
-  "${TMPDIR:-/tmp}"/appraisal-e2e-edit-*) ;;
-  *) echo "refusing E2E_EDIT_DIR=$edit: must be a direct child of ${TMPDIR:-/tmp} named appraisal-e2e-edit-*" >&2; rm -rf -- "$tmp"; exit 1 ;;
+  "${TMPDIR:-/tmp}"/myelin-e2e-edit-*/*|*/..|*/../*|*/.|*/./*) echo "refusing E2E_EDIT_DIR=$edit: must be a direct child of ${TMPDIR:-/tmp} named myelin-e2e-edit-*" >&2; rm -rf -- "$tmp"; exit 1 ;;
+  "${TMPDIR:-/tmp}"/myelin-e2e-edit-*) ;;
+  *) echo "refusing E2E_EDIT_DIR=$edit: must be a direct child of ${TMPDIR:-/tmp} named myelin-e2e-edit-*" >&2; rm -rf -- "$tmp"; exit 1 ;;
 esac
 cleanup() { [[ -n ${server:-} ]] && kill "$server" 2>/dev/null || true; rm -rf -- "$tmp" "$edit"; }
 trap cleanup EXIT INT TERM
 
-go build -o "$tmp/appraisal" "$repo/cmd/appraisal"
+go build -o "$tmp/myelin" "$repo/cmd/myelin"
 cp -r "$repo/testdata/e2e/home" "$tmp/home"
 home=$tmp/home
 cwd=$home/projects/example-app
@@ -43,11 +43,11 @@ mkdir -p "$edit"
 printf -- '---\nname: release-notes\ndescription: Edited in the source folder\n---\n# Release notes\nEdited at the source.\n' > "$edit/SKILL.md"
 
 export HOME=$home XDG_CONFIG_HOME=$home/.config XDG_DATA_HOME=$home/.local/share GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
-unset CLAUDE_CONFIG_DIR CODEX_HOME HERMES_HOME APPRAISAL_VAULT HOARD_VAULT_ROOT TYPESAFE_API_KEY
+unset CLAUDE_CONFIG_DIR CODEX_HOME HERMES_HOME MYELIN_VAULT HOARD_VAULT_ROOT TYPESAFE_API_KEY
 data=$tmp/data
-"$tmp/appraisal" sweep --no-judge --data "$data"
-"$tmp/appraisal" catalog scan --data "$data"
-"$tmp/appraisal" catalog import --data "$data" "$repo/testdata/e2e/teammate.json"
-"$tmp/appraisal" serve --data "$data" --locations "$repo/testdata/e2e/locations.json" --addr "127.0.0.1:$port" &
+"$tmp/myelin" sweep --no-judge --data "$data"
+"$tmp/myelin" catalog scan --data "$data"
+"$tmp/myelin" catalog import --data "$data" "$repo/testdata/e2e/teammate.json"
+"$tmp/myelin" serve --data "$data" --locations "$repo/testdata/e2e/locations.json" --addr "127.0.0.1:$port" &
 server=$!
 wait "$server"

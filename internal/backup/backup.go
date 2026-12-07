@@ -14,8 +14,8 @@ import (
 	"strings"
 	"time"
 
-	"appraisal/internal/catalog"
-	"appraisal/internal/envfs"
+	"github.com/fernandoduro/myelin/internal/catalog"
+	"github.com/fernandoduro/myelin/internal/envfs"
 )
 
 const catalogConflict = "catalog rows"
@@ -353,7 +353,7 @@ func putBack(path, beforeType, backup string, a anchor) error {
 	if err != nil {
 		return err
 	}
-	tmp := filepath.Join(parent, "."+filepath.Base(path)+".appraisal-restore-"+suffix)
+	tmp := filepath.Join(parent, "."+filepath.Base(path)+".myelin-restore-"+suffix)
 	if err := envfs.CopyTree(backup, tmp); err != nil {
 		os.RemoveAll(tmp)
 		return fmt.Errorf("put back %s: %w", path, err)

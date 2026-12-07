@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"appraisal/internal/api"
+	"github.com/fernandoduro/myelin/internal/api"
 )
 
 func (f *fixture) sourceState(itemID int64) string {

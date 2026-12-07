@@ -7,9 +7,9 @@ import (
 	"syscall"
 	"testing"
 
-	"appraisal/internal/api"
-	"appraisal/internal/ingest"
-	"github.com/Duro-Labs/project-appraisal/agent-inventory/scan"
+	"github.com/fernandoduro/myelin/agent-inventory/scan"
+	"github.com/fernandoduro/myelin/internal/api"
+	"github.com/fernandoduro/myelin/internal/ingest"
 )
 
 func writeSkill(t *testing.T, root, body string) {

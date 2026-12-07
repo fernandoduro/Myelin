@@ -8,8 +8,8 @@ import (
 	"slices"
 	"strings"
 
-	"appraisal/internal/catalog"
-	"github.com/Duro-Labs/project-appraisal/agent-inventory/scan"
+	"github.com/fernandoduro/myelin/agent-inventory/scan"
+	"github.com/fernandoduro/myelin/internal/catalog"
 )
 
 type SetRepo struct{ Name, Dir, Tool, Layout string }

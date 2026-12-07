@@ -10,9 +10,9 @@ import (
 	"strings"
 	"testing"
 
-	"appraisal/internal/catalog"
-	"appraisal/internal/store"
-	"github.com/Duro-Labs/project-appraisal/agent-inventory/scan"
+	"github.com/fernandoduro/myelin/agent-inventory/scan"
+	"github.com/fernandoduro/myelin/internal/catalog"
+	"github.com/fernandoduro/myelin/internal/store"
 )
 
 func TestScanDoesNotChangeSourceFiles(t *testing.T) {
@@ -67,7 +67,7 @@ func writeFixture(t *testing.T, path, body string, mode os.FileMode) {
 
 func testCatalog(t *testing.T) *catalog.Catalog {
 	t.Helper()
-	st, err := store.Open(filepath.Join(t.TempDir(), "appraisal.db"))
+	st, err := store.Open(filepath.Join(t.TempDir(), "myelin.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -152,8 +152,8 @@ func TestIngestStripsManagedBlocks(t *testing.T) {
 	project := filepath.Join(root, "work", "example-app")
 	globalPath := filepath.Join(claude, "CLAUDE.md")
 	projectPath := filepath.Join(project, "AGENTS.md")
-	writeFixture(t, globalPath, "<!-- appraisal:item rule:one -->\nManaged.\n<!-- /appraisal:item -->\n", 0o644)
-	writeFixture(t, projectPath, "# My notes\n<!-- appraisal:item rule:one -->\nManaged.\n<!-- /appraisal:item -->\nKeep this.\n", 0o644)
+	writeFixture(t, globalPath, "<!-- myelin:item rule:one -->\nManaged.\n<!-- /myelin:item -->\n", 0o644)
+	writeFixture(t, projectPath, "# My notes\n<!-- myelin:item rule:one -->\nManaged.\n<!-- /myelin:item -->\nKeep this.\n", 0o644)
 	c := testCatalog(t)
 	_, err := Scan(c, LocalConfig{Host: "test-host", Scan: scan.Config{ClaudeHome: claude, Workspaces: []string{project}}})
 	if err != nil {
@@ -177,7 +177,7 @@ func TestIngestMalformedMarkersUnreadable(t *testing.T) {
 	root := t.TempDir()
 	claude := filepath.Join(root, ".claude")
 	path := filepath.Join(claude, "CLAUDE.md")
-	writeFixture(t, path, "# My notes\n<!-- appraisal:item rule:one -->\nUnclosed.\n", 0o644)
+	writeFixture(t, path, "# My notes\n<!-- myelin:item rule:one -->\nUnclosed.\n", 0o644)
 	c := testCatalog(t)
 	_, err := Scan(c, LocalConfig{Host: "test-host", Scan: scan.Config{ClaudeHome: claude}})
 	if err != nil {

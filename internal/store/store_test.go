@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"appraisal/internal/model"
+	"github.com/fernandoduro/myelin/internal/model"
 )
 
 func open(t *testing.T) *Store {

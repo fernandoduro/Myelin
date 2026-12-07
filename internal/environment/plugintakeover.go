@@ -9,9 +9,9 @@ import (
 	"slices"
 	"time"
 
-	"appraisal/internal/api"
-	"appraisal/internal/catalog"
-	"appraisal/internal/envfs"
+	"github.com/fernandoduro/myelin/internal/api"
+	"github.com/fernandoduro/myelin/internal/catalog"
+	"github.com/fernandoduro/myelin/internal/envfs"
 )
 
 func (e *Env) takeOverPlugins(req api.ActionRequest) (api.ActionResult, error) {
@@ -58,7 +58,7 @@ func (e *Env) takeOverPlugins(req api.ActionRequest) (api.ActionResult, error) {
 			}
 			id, err := e.Catalog.ItemIDByKey("plugin:" + m.Key)
 			if errors.Is(err, catalog.ErrNotFound) || err == nil && !installedPlugin(e.Homes.Claude, m.Key) {
-				sp.refuse("%s enables %s, which is not an installed catalog plugin: run appraisal catalog scan first", path, m.Key)
+				sp.refuse("%s enables %s, which is not an installed catalog plugin: run myelin catalog scan first", path, m.Key)
 				continue
 			}
 			if err != nil {

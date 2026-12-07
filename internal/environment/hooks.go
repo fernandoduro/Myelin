@@ -13,9 +13,9 @@ import (
 	"slices"
 	"strings"
 
-	"appraisal/internal/catalog"
-	"appraisal/internal/envfs"
-	"github.com/Duro-Labs/project-appraisal/agent-inventory/scan"
+	"github.com/fernandoduro/myelin/agent-inventory/scan"
+	"github.com/fernandoduro/myelin/internal/catalog"
+	"github.com/fernandoduro/myelin/internal/envfs"
 )
 
 type hookTarget struct {

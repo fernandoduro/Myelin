@@ -5,8 +5,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"appraisal/internal/api"
-	"appraisal/internal/catalog"
+	"github.com/fernandoduro/myelin/internal/api"
+	"github.com/fernandoduro/myelin/internal/catalog"
 )
 
 const deployNotes = "---\nname: Deploy notes\ndescription: How deploys are run\nmetadata:\n  type: project\n---\n\nDeploys go through the release branch.\n"

@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"appraisal/internal/catalog"
+	"github.com/fernandoduro/myelin/internal/catalog"
 )
 
 const (

@@ -10,10 +10,10 @@ import (
 	"slices"
 	"strings"
 
-	"appraisal/internal/api"
-	"appraisal/internal/catalog"
-	"appraisal/internal/envfs"
-	"github.com/Duro-Labs/project-appraisal/agent-inventory/scan"
+	"github.com/fernandoduro/myelin/agent-inventory/scan"
+	"github.com/fernandoduro/myelin/internal/api"
+	"github.com/fernandoduro/myelin/internal/catalog"
+	"github.com/fernandoduro/myelin/internal/envfs"
 )
 
 func (e *Env) revertRuleDrift(req api.ActionRequest, item catalog.ItemInfo, p catalog.Placement, rows []catalog.RuleBlock) (api.ActionResult, error) {

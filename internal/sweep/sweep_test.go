@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"appraisal/internal/group"
-	"appraisal/internal/link"
-	"appraisal/internal/store"
+	"github.com/fernandoduro/myelin/internal/group"
+	"github.com/fernandoduro/myelin/internal/link"
+	"github.com/fernandoduro/myelin/internal/store"
 )
 
 type fakeJudge struct{ calls int }
@@ -44,7 +44,7 @@ func setup(t *testing.T) (Config, *store.Store) {
 		os.MkdirAll(filepath.Dir(p), 0o755)
 		os.WriteFile(p, []byte(body), 0o644)
 	}
-	st, err := store.Open(filepath.Join(root, "data", "appraisal.db"))
+	st, err := store.Open(filepath.Join(root, "data", "myelin.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

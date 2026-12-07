@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"appraisal/internal/api"
-	"appraisal/internal/catalog"
-	"appraisal/internal/envfs"
+	"github.com/fernandoduro/myelin/internal/api"
+	"github.com/fernandoduro/myelin/internal/catalog"
+	"github.com/fernandoduro/myelin/internal/envfs"
 )
 
 const inlineStop = `,
@@ -95,7 +95,7 @@ func TestHookTakeOverRefusesAnUnscannedScript(t *testing.T) {
 	body := strings.Replace(claudeSettings(guard, fmtHook), claudeTail, strings.Replace(inlineStop, "echo done", fresh, 1)+claudeTail, 1)
 	mustWrite(t, h.settings, body, 0o644)
 	res, err := h.env.TakeOver(api.ActionRequest{Action: api.ActionTakeOver, Kind: "hook", WorkspaceID: h.global})
-	want := h.settings + " Stop runs " + fresh + ", which is not in the catalog: run appraisal catalog scan first"
+	want := h.settings + " Stop runs " + fresh + ", which is not in the catalog: run myelin catalog scan first"
 	if err != nil || res.Refused != want {
 		t.Fatalf("unscanned script: %+v %v", res, err)
 	}

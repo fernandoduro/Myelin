@@ -13,12 +13,12 @@ import (
 	"strings"
 	"time"
 
-	"appraisal/internal/api"
-	"appraisal/internal/backup"
-	"appraisal/internal/catalog"
-	"appraisal/internal/environment"
-	"appraisal/internal/locations"
-	"appraisal/internal/store"
+	"github.com/fernandoduro/myelin/internal/api"
+	"github.com/fernandoduro/myelin/internal/backup"
+	"github.com/fernandoduro/myelin/internal/catalog"
+	"github.com/fernandoduro/myelin/internal/environment"
+	"github.com/fernandoduro/myelin/internal/locations"
+	"github.com/fernandoduro/myelin/internal/store"
 )
 
 type envEnv struct {
@@ -60,7 +60,7 @@ func newEnv(st *store.Store, dataDir string, homes locations.Homes, host, tableP
 }
 
 func tagsPath(home string) string {
-	return filepath.Join(envOr("XDG_CONFIG_HOME", filepath.Join(home, ".config")), "project-appraisal", "tags.tsv")
+	return filepath.Join(envOr("XDG_CONFIG_HOME", filepath.Join(home, ".config")), "myelin", "tags.tsv")
 }
 
 func envMain(args []string, home, dataHome string) error {
@@ -68,7 +68,7 @@ func envMain(args []string, home, dataHome string) error {
 	if err != nil {
 		return err
 	}
-	return runEnv(args, envEnv{Home: home, DataDir: filepath.Join(dataHome, "project-appraisal"), Host: host, Homes: homesFor(home), Out: os.Stdout, Ask: askHaiku, TagsFile: tagsPath(home)})
+	return runEnv(args, envEnv{Home: home, DataDir: filepath.Join(dataHome, "myelin"), Host: host, Homes: homesFor(home), Out: os.Stdout, Ask: askHaiku, TagsFile: tagsPath(home)})
 }
 
 func parseInterleaved(fs *flag.FlagSet, args []string) ([]string, error) {
@@ -125,7 +125,7 @@ func runEnv(args []string, env envEnv) error {
 	if len(pos) != n {
 		return fmt.Errorf("env %s takes %d argument(s)", sub, n)
 	}
-	st, err := store.Open(filepath.Join(*data, "appraisal.db"))
+	st, err := store.Open(filepath.Join(*data, "myelin.db"))
 	if err != nil {
 		return err
 	}
@@ -350,7 +350,7 @@ func runEnv(args []string, env envEnv) error {
 			}
 			return nil
 		}
-		ws, err := os.MkdirTemp("", "appraisal-loaded-")
+		ws, err := os.MkdirTemp("", "myelin-loaded-")
 		if err != nil {
 			return err
 		}
@@ -455,7 +455,7 @@ func workspaceFor(e *environment.Env, arg string) (int64, error) {
 			}
 		}
 	}
-	return 0, fmt.Errorf("no workspace %q; run `appraisal env workspaces`", arg)
+	return 0, fmt.Errorf("no workspace %q; run `myelin env workspaces`", arg)
 }
 
 func printResult(w io.Writer, res api.ActionResult) {

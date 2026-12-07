@@ -7,7 +7,7 @@ import (
 	"syscall"
 	"testing"
 
-	"appraisal/internal/api"
+	"github.com/fernandoduro/myelin/internal/api"
 )
 
 func holdActionsLock(t *testing.T, f *fixture) func() {
@@ -30,7 +30,7 @@ func TestApplyRefusesWhileAnotherProcessHoldsTheLock(t *testing.T) {
 	release := holdActionsLock(t, f)
 	req := api.ActionRequest{Action: api.ActionMakeGlobal, ItemID: ref.ItemID, Tools: []string{"Claude"}}
 	res, err := f.env.Activate(req)
-	if err != nil || !strings.Contains(res.Refused, "another appraisal action is running") {
+	if err != nil || !strings.Contains(res.Refused, "another myelin action is running") {
 		t.Fatalf("held lock: %+v %v", res, err)
 	}
 	if _, err := os.Stat(filepath.Join(f.homes.Claude, "skills", "release-notes")); err == nil {
@@ -51,7 +51,7 @@ func TestRestoreRefusesWhileAnotherProcessHoldsTheLock(t *testing.T) {
 	release := holdActionsLock(t, f)
 	defer release()
 	got, err := f.env.Restore(api.ActionRequest{Action: api.ActionRestoreBackup, Run: res.Run})
-	if err != nil || !strings.Contains(got.Refused, "another appraisal action is running") {
+	if err != nil || !strings.Contains(got.Refused, "another myelin action is running") {
 		t.Fatalf("restore under lock: %+v %v", got, err)
 	}
 }

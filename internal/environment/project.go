@@ -10,11 +10,11 @@ import (
 	"slices"
 	"strings"
 
-	"appraisal/internal/catalog"
-	"appraisal/internal/envfs"
-	"appraisal/internal/locations"
+	"github.com/fernandoduro/myelin/internal/catalog"
+	"github.com/fernandoduro/myelin/internal/envfs"
+	"github.com/fernandoduro/myelin/internal/locations"
 
-	"github.com/Duro-Labs/project-appraisal/agent-inventory/scan"
+	"github.com/fernandoduro/myelin/agent-inventory/scan"
 )
 
 type root struct {
@@ -611,19 +611,19 @@ func readBlock(file string) ([]string, error) {
 		return nil, err
 	}
 	lines := []string{}
-	in := false
+	want := ""
 	for _, line := range strings.Split(string(body), "\n") {
-		switch {
-		case !in && line == envfs.BlockStart:
-			in = true
-		case in && line == envfs.BlockEnd:
-			return lines, nil
-		case in:
-			lines = append(lines, line)
+		if want == "" {
+			want, _ = envfs.ManagedBlockEnd(line)
+			continue
 		}
+		if line == want {
+			return lines, nil
+		}
+		lines = append(lines, line)
 	}
-	if in {
-		return nil, fmt.Errorf("%s: unterminated managed block: no %q line", file, envfs.BlockEnd)
+	if want != "" {
+		return nil, fmt.Errorf("%s: unterminated managed block: no %q line", file, want)
 	}
 	return []string{}, nil
 }

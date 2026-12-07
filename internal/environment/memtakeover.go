@@ -9,10 +9,10 @@ import (
 	"strings"
 	"time"
 
-	"appraisal/internal/api"
-	"appraisal/internal/catalog"
-	"appraisal/internal/envfs"
-	"appraisal/internal/ingest"
+	"github.com/fernandoduro/myelin/internal/api"
+	"github.com/fernandoduro/myelin/internal/catalog"
+	"github.com/fernandoduro/myelin/internal/envfs"
+	"github.com/fernandoduro/myelin/internal/ingest"
 )
 
 type memoryClaim struct {
@@ -141,7 +141,7 @@ func (e *Env) takeOverMemories(req api.ActionRequest) (api.ActionResult, error) 
 	}
 	if len(unknown) > 0 {
 		slices.Sort(unknown)
-		pl.warnings = append(pl.warnings, fmt.Sprintf("%d memory files are not in the catalog yet: run appraisal catalog scan; they stay as they are: %s", len(unknown), strings.Join(unknown, ", ")))
+		pl.warnings = append(pl.warnings, fmt.Sprintf("%d memory files are not in the catalog yet: run myelin catalog scan; they stay as they are: %s", len(unknown), strings.Join(unknown, ", ")))
 	}
 	if len(claims) == 0 {
 		pl.refused = "no unmanaged memories to take over"

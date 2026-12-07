@@ -8,7 +8,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"appraisal/internal/api"
+	"github.com/fernandoduro/myelin/internal/api"
 	"github.com/pmezard/go-difflib/difflib"
 )
 

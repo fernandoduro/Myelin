@@ -13,8 +13,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"appraisal/internal/catalog"
-	"github.com/Duro-Labs/project-appraisal/agent-inventory/scan"
+	"github.com/fernandoduro/myelin/agent-inventory/scan"
+	"github.com/fernandoduro/myelin/internal/catalog"
 )
 
 // exportCatalog writes the skills and RULES.md sections active in Global as an inventory another catalog can import.

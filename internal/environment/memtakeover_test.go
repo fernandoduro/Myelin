@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"appraisal/internal/api"
-	"appraisal/internal/catalog"
+	"github.com/fernandoduro/myelin/internal/api"
+	"github.com/fernandoduro/myelin/internal/catalog"
 )
 
 const styleNotes = "---\nname: Testing style\ndescription: Prefer table tests\n---\nUse table tests.\n"

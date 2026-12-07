@@ -7,8 +7,8 @@ import (
 	"strconv"
 	"unicode/utf8"
 
-	"appraisal/internal/catalog"
-	"appraisal/internal/environment"
+	"github.com/fernandoduro/myelin/internal/catalog"
+	"github.com/fernandoduro/myelin/internal/environment"
 )
 
 func (s *Server) withCatalog(next http.HandlerFunc) http.HandlerFunc {
