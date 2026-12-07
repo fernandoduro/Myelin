@@ -39,6 +39,14 @@ type Server struct {
 	DeleteHermes func(ctx context.Context, profile, id string) error
 	Inventory    inventory.Bundle
 	ScanMachine  func(api.ScanRequest) ([]api.ScanResult, error)
+	Now          func() time.Time
+}
+
+func (s *Server) now() time.Time {
+	if s.Now != nil {
+		return s.Now()
+	}
+	return time.Now()
 }
 
 func (s *Server) Handler() http.Handler {
@@ -57,6 +65,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/workspaces/{id}/suggestions", s.withEnv(s.suggestions))
 	mux.HandleFunc("GET /api/catalog/items", s.withEnv(s.catalogItems))
 	mux.HandleFunc("GET /api/sources", s.withCatalog(s.sources))
+	mux.HandleFunc("GET /api/usage", s.withCatalog(s.loadUsage))
 	mux.HandleFunc("GET /api/items/{id}", s.withEnv(s.item))
 	mux.HandleFunc("GET /api/items/{id}/diff", s.withCatalog(s.diff))
 	mux.HandleFunc("GET /api/blobs/{sha}", s.withCatalog(s.blob))

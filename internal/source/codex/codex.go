@@ -12,11 +12,12 @@ import (
 	"strings"
 	"time"
 
+	"github.com/fernandoduro/myelin/internal/loads"
 	"github.com/fernandoduro/myelin/internal/model"
 	"github.com/fernandoduro/myelin/internal/signals"
 )
 
-const ParserVersion = 1
+const ParserVersion = 2
 
 var ErrNoMeta = errors.New("codex: rollout has no session_meta")
 
@@ -42,6 +43,17 @@ type meta struct {
 	Git          *struct {
 		Branch string `json:"branch"`
 	} `json:"git"`
+}
+
+type worldState struct {
+	State struct {
+		HostSkills *struct {
+			Body string `json:"body"`
+		} `json:"host_skills"`
+		AgentsMD *struct {
+			Text string `json:"text"`
+		} `json:"agents_md"`
+	} `json:"state"`
 }
 
 type payload struct {
@@ -146,6 +158,13 @@ func (p *parser) apply(e entry) {
 		}
 		return
 	}
+	if e.Type == "world_state" {
+		var w worldState
+		if json.Unmarshal(e.Payload, &w) == nil {
+			p.world(w)
+		}
+		return
+	}
 	var pl payload
 	if json.Unmarshal(e.Payload, &pl) != nil {
 		p.skipped++
@@ -170,6 +189,25 @@ func (p *parser) apply(e entry) {
 		p.event(pl)
 	case "response_item":
 		p.item(pl, ts)
+	}
+}
+
+func (p *parser) world(w worldState) {
+	if hs := w.State.HostSkills; hs != nil {
+		body := hs.Body
+		if i := strings.Index(body, "### Available skills"); i >= 0 {
+			body = body[i:]
+		}
+		loads.Offer(&p.s, body)
+	}
+	if md := w.State.AgentsMD; md != nil && md.Text != "" {
+		loads.OfferRules(&p.s, "AGENTS.md", md.Text)
+	}
+}
+
+func (p *parser) useSkills(text string) {
+	for _, name := range loads.SkillReads(text) {
+		p.s.Use(model.LoadSkill, name)
 	}
 }
 
@@ -212,12 +250,16 @@ func (p *parser) item(pl payload, ts time.Time) {
 	switch pl.Type {
 	case "function_call":
 		p.s.CountTool(pl.Name)
+		p.useSkills(pl.Arguments)
 		if signals.IsLaunchCommand(commandOf(pl.Arguments)) {
 			p.s.Launches = append(p.s.Launches, ts)
 		}
 	case "custom_tool_call":
 		p.s.CountTool(pl.Name)
 		in := str(pl.Input)
+		if pl.Name != "apply_patch" {
+			p.useSkills(in)
+		}
 		if pl.Name == "apply_patch" {
 			for _, f := range patchFiles(in) {
 				p.s.AddFile(abs(p.s.Cwd, f))

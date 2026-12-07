@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/fernandoduro/myelin/internal/model"
 )
 
 const mainLog = `{"type":"user","sessionId":"s1","cwd":"/work/repo","gitBranch":"feat/x","timestamp":"2026-11-01T10:00:00Z","uuid":"u1","parentUuid":"prev-leaf","message":{"role":"user","content":"<pasted_content id=\"a\">Fix the payout bug in Duro-Labs/demo#7</pasted_content>"}}
@@ -98,5 +100,35 @@ func TestParseSubagentAndDiscover(t *testing.T) {
 	}
 	if none, err := Discover(filepath.Join(dir, "missing")); err != nil || len(none) != 0 {
 		t.Fatalf("missing dir: %v %v", none, err)
+	}
+}
+
+const loadsLog = `{"type":"attachment","sessionId":"s3","cwd":"/work/repo","timestamp":"2026-11-03T10:00:00Z","uuid":"a1","parentUuid":null,"attachment":{"type":"skill_listing","isInitial":true,"names":["code-review","release-notes"],"content":"- code-review: Review a diff\n"}}
+{"type":"attachment","sessionId":"s3","timestamp":"2026-11-03T10:00:00Z","uuid":"a2","parentUuid":"a1","attachment":{"type":"instructions","files":[{"path":"/work/repo/CLAUDE.md","type":"Project","content":"Run make test.\n"},{"path":"/home/u/.claude/projects/x/memory/MEMORY.md","type":"AutoMem","content":"- [a](a.md)\n"}]}}
+{"type":"assistant","sessionId":"s3","timestamp":"2026-11-03T10:00:05Z","requestId":"r1","uuid":"a3","parentUuid":"a2","message":{"model":"claude-opus-5-5","content":[{"type":"tool_use","name":"Skill","input":{"skill":"code-review"}}],"usage":{"input_tokens":1,"output_tokens":1,"cache_read_input_tokens":0,"cache_creation_input_tokens":0}}}
+`
+
+func TestParseRecordsLoadedAndUsedItems(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "-work-repo", "s3.jsonl")
+	write(t, p, loadsLog)
+	s, _, err := ParseFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]model.Load{}
+	for _, l := range s.Loads {
+		got[l.Kind+" "+l.Name] = l
+	}
+	if l := got["skill code-review"]; l.Chars != len("- code-review: Review a diff") || l.Uses != 1 {
+		t.Errorf("code-review = %+v", l)
+	}
+	if l, ok := got["skill release-notes"]; !ok || l.Chars != 0 || l.Uses != 0 {
+		t.Errorf("a listed name without text = %+v %v", l, ok)
+	}
+	if l := got["rule /work/repo/CLAUDE.md"]; l.Chars != len("Run make test.\n") {
+		t.Errorf("CLAUDE.md = %+v", l)
+	}
+	if len(got) != 3 {
+		t.Errorf("loads = %+v (the memory index must not count as a rule)", s.Loads)
 	}
 }

@@ -148,3 +148,28 @@ func TestRemoveSessionStaysGoneAfterSourceIsReparsed(t *testing.T) {
 		t.Fatalf("sessions after reparse = %+v", got)
 	}
 }
+
+func TestLoadsFollowTheirSession(t *testing.T) {
+	st := open(t)
+	f := FileRow{Path: "/f", Provider: "claude", Size: 1, ParserVersion: 2}
+	a, b := sess("claude:a", f.Path, 1), sess("claude:b", f.Path, 1)
+	a.Loads = []model.Load{{Kind: model.LoadSkill, Name: "code-review", Chars: 30, Uses: 2}}
+	b.Loads = []model.Load{{Kind: model.LoadRule, Name: "rule:RULES.md#git", Chars: 12}}
+	if err := st.ReplaceFile(f, []model.Session{a, b}); err != nil {
+		t.Fatal(err)
+	}
+	a.Loads = []model.Load{{Kind: model.LoadSkill, Name: "debugging", Chars: 20}}
+	if err := st.ReplaceFile(f, []model.Session{a, b}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.RemoveSessions([]string{b.ID}, ""); err != nil {
+		t.Fatal(err)
+	}
+	got, err := st.Loads()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || len(got[a.ID]) != 1 || got[a.ID][0] != a.Loads[0] {
+		t.Fatalf("loads = %+v, want only the reparsed loads of %s", got, a.ID)
+	}
+}

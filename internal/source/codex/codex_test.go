@@ -5,6 +5,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/fernandoduro/myelin/internal/model"
 )
 
 const rollout = `{"timestamp":"2026-11-02T09:00:00Z","type":"session_meta","payload":{"id":"t1","cwd":"/work/repo","source":"cli","thread_source":"user","forked_from_id":"t0","git":{"branch":"feat/y"}}}
@@ -89,5 +91,32 @@ func TestSubagentFallbackAndNoMeta(t *testing.T) {
 	files, _ := Discover(home)
 	if len(files) != 2 {
 		t.Fatalf("Discover = %v", files)
+	}
+}
+
+const loadsRollout = `{"timestamp":"2026-11-04T09:00:00Z","type":"session_meta","payload":{"id":"t9","cwd":"/work/repo","source":"cli"}}
+{"timestamp":"2026-11-04T09:00:00Z","type":"world_state","payload":{"full":true,"state":{"host_skills":{"body":"## Skills\nIntro - not: an entry\n### Available skills\n- api-design: Design endpoints (file: r0/api-design/SKILL.md)\n### How to use skills\nRead it.\n"},"agents_md":{"text":"<!-- myelin:item rule:RULES.md#git -->\nSmall commits.\n<!-- /myelin:item -->\n"}}}}
+{"timestamp":"2026-11-04T09:00:01Z","type":"response_item","payload":{"type":"function_call","name":"exec_command","arguments":"{\"cmd\":\"cat /home/u/.codex/skills/api-design/SKILL.md\"}"}}
+`
+
+func TestParseRecordsLoadedAndUsedItems(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "sessions", "rollout-t9.jsonl")
+	write(t, p, loadsRollout)
+	s, _, err := ParseFile(p, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]model.Load{}
+	for _, l := range s.Loads {
+		got[l.Kind+" "+l.Name] = l
+	}
+	if l := got["skill api-design"]; l.Chars != len("- api-design: Design endpoints (file: r0/api-design/SKILL.md)") || l.Uses != 1 {
+		t.Errorf("api-design = %+v", l)
+	}
+	if l := got["rule rule:RULES.md#git"]; l.Chars == 0 {
+		t.Errorf("rule block = %+v", l)
+	}
+	if len(got) != 2 {
+		t.Errorf("loads = %+v", s.Loads)
 	}
 }
