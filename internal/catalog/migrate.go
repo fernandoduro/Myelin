@@ -11,7 +11,7 @@ type migration struct {
 	sql     string
 }
 
-var migrations = []migration{{1, schemaV1}, {2, schemaV2}, {3, schemaV3}, {4, schemaV4}, {5, schemaV5}, {6, schemaV6}, {7, schemaV7}, {8, schemaV8}}
+var migrations = []migration{{1, schemaV1}, {2, schemaV2}, {3, schemaV3}, {4, schemaV4}, {5, schemaV5}, {6, schemaV6}, {7, schemaV7}, {8, schemaV8}, {9, schemaV9}}
 
 const schemaV6 = `
 CREATE TABLE catalog_rule_blocks (
@@ -185,3 +185,15 @@ func apply(db *sql.DB, m migration) error {
 	}
 	return tx.Commit()
 }
+
+const schemaV9 = `
+CREATE TABLE catalog_mentions (
+  version_id INTEGER NOT NULL REFERENCES catalog_versions(id), form TEXT NOT NULL, text TEXT NOT NULL,
+  agent INTEGER NOT NULL DEFAULT 0, file TEXT NOT NULL, line INTEGER NOT NULL,
+  PRIMARY KEY(version_id, form, text));
+CREATE TABLE catalog_ref_overrides (
+  item_id INTEGER NOT NULL REFERENCES catalog_items(id), target_key TEXT NOT NULL,
+  verdict TEXT NOT NULL CHECK (verdict IN ('drop','add')), set_at INTEGER NOT NULL,
+  PRIMARY KEY(item_id, target_key));
+ALTER TABLE catalog_versions ADD COLUMN mentions_at INTEGER NOT NULL DEFAULT 0;
+`

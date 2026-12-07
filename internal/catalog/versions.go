@@ -133,6 +133,13 @@ func (c *Catalog) PutVersion(v NewVersion) (Ref, error) {
 				return Ref{}, err
 			}
 		}
+		mentioned := files
+		if !mentionKinds[v.Kind] {
+			mentioned = nil
+		}
+		if err := writeMentions(tx, ref.VersionID, mentioned); err != nil {
+			return Ref{}, err
+		}
 	} else if err != nil {
 		return Ref{}, err
 	}

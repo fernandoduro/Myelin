@@ -44,7 +44,11 @@ func Open(db *sql.DB) (*Catalog, error) {
 	if err := migrate(db); err != nil {
 		return nil, err
 	}
-	return &Catalog{db: db}, nil
+	c := &Catalog{db: db}
+	if err := c.backfillMentions(); err != nil {
+		return nil, err
+	}
+	return c, nil
 }
 
 func (c *Catalog) AddSource(s Source) (int64, error) {
