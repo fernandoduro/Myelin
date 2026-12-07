@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react';
-import type { ActionRequest, ActionResult, BackupRun, CatalogItem, Decision, DeleteSession, Diff, Groups, InventoryTarget, ItemDetail, ScanRequest, ScanResult, SessionDetail, Source, Suggestions, Workspace, WorkspaceItem } from './types';
+import type { ActionRequest, ActionResult, AddWorkspace, BackupRun, CatalogItem, Decision, DeleteSession, Diff, Groups, InventoryTarget, ItemDetail, ScanRequest, ScanResult, SessionDetail, Source, Suggestions, Workspace, WorkspaceItem } from './types';
 
 export type CatalogQuery = { kind: string; tool: string; origin: number };
 
@@ -9,6 +9,7 @@ export interface ApiClient {
   decide(list: Decision[]): Promise<Groups>;
   deleteSession(req: DeleteSession): Promise<Groups>;
   workspaces(): Promise<Workspace[]>;
+  addWorkspace(req: AddWorkspace): Promise<Workspace>;
   workspaceItems(id: number): Promise<WorkspaceItem[]>;
   suggestions(id: number): Promise<Suggestions>;
   catalogItems(query: CatalogQuery): Promise<CatalogItem[]>;
@@ -50,6 +51,11 @@ export const http: ApiClient = {
     body: JSON.stringify(req),
   }),
   workspaces: () => read<Workspace[]>('/api/workspaces'),
+  addWorkspace: (req) => read<Workspace>('/api/workspaces', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(req),
+  }),
   workspaceItems: (id) => read<WorkspaceItem[]>(`/api/workspaces/${id}/items`),
   suggestions: (id) => read<Suggestions>(`/api/workspaces/${id}/suggestions`),
   catalogItems: (query) => {

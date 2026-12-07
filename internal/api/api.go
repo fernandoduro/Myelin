@@ -57,6 +57,11 @@ type Workspace struct {
 	LastSessionAt     time.Time
 }
 
+// AddWorkspace registers a folder as a project workspace.
+type AddWorkspace struct {
+	Path string
+}
+
 type WorkspaceItem struct {
 	ItemID                  int64
 	Kind, Name, Description string

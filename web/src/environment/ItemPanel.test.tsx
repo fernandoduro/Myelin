@@ -151,3 +151,23 @@ test('a memory offers Add to project only, for Claude', async () => {
   expect(screen.queryByRole('textbox', { name: /Edit location/ })).toBeNull();
   expect(screen.queryByRole('checkbox', { name: 'Claude' })).toBeNull();
 });
+
+test('a folder added from the Project list becomes the target of Add to project', async () => {
+  const action = vi.fn().mockResolvedValue(dryRun);
+  const added = { ID: 5, Key: 'github.com/acme/myelin', Name: 'myelin', Remote: 'github.com/acme/myelin', Global: false, Paths: ['/code/myelin'], Counts: {}, TakenOver: {}, LastSessionAt: '' };
+  const addWorkspace = vi.fn().mockRejectedValueOnce(new Error('"/nope" does not exist or is not a folder')).mockResolvedValue(added);
+  const onChanged = vi.fn();
+  const api = { ...stubApi, item: vi.fn().mockResolvedValue(detail('skill')), action, addWorkspace };
+  render(<ApiContext.Provider value={api}><ItemPanel itemId={7} workspaces={workspaces} onChanged={onChanged} /></ApiContext.Provider>);
+  await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Project' }), 'Add a folder…');
+  await userEvent.type(screen.getByRole('textbox', { name: 'Folder path' }), '/nope');
+  await userEvent.click(screen.getByRole('button', { name: 'Add folder' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('does not exist');
+  await userEvent.clear(screen.getByRole('textbox', { name: 'Folder path' }));
+  await userEvent.type(screen.getByRole('textbox', { name: 'Folder path' }), '/code/myelin{Enter}');
+  expect(addWorkspace).toHaveBeenLastCalledWith({ Path: '/code/myelin' });
+  expect(await screen.findByRole('combobox', { name: 'Project' })).toHaveDisplayValue('myelin');
+  expect(onChanged).toHaveBeenCalled();
+  await userEvent.click(screen.getByRole('button', { name: 'Add to project' }));
+  expect(action).toHaveBeenLastCalledWith(expect.objectContaining({ Action: 'add_to_project', ItemID: 7, WorkspaceID: 5 }));
+});

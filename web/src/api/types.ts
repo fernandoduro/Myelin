@@ -87,6 +87,12 @@ export interface Workspace {
   TakenOver: { [key: string]: string};
   LastSessionAt: string;
 }
+/**
+ * AddWorkspace registers a folder as a project workspace.
+ */
+export interface AddWorkspace {
+  Path: string;
+}
 export interface WorkspaceItem {
   ItemID: number /* int64 */;
   Kind: string;
