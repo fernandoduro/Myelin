@@ -5,9 +5,10 @@ import { shortSha } from '../format';
 import { ActionDialog } from './ActionDialog';
 import { request } from './actions';
 import { DiffView } from './DiffView';
+import { RefsSection } from './RefsSection';
 import { stateLabel } from './state';
 
-export function ItemPanel({ itemId, workspaces, onChanged }: { itemId: number; workspaces: Workspace[]; onChanged: () => void }) {
+export function ItemPanel({ itemId, workspaces, onChanged, onSelect }: { itemId: number; workspaces: Workspace[]; onChanged: () => void; onSelect?: (id: number) => void }) {
   const api = useApi();
   const [detail, setDetail] = useState<ItemDetail | null>(null);
   const [error, setError] = useState('');
@@ -41,6 +42,7 @@ export function ItemPanel({ itemId, workspaces, onChanged }: { itemId: number; w
     {opened && <section><h4>{opened.path}</h4><pre>{opened.text}</pre></section>}
     {detail.Versions.length >= 2 && <section className="compare"><h3>Compare versions</h3><label>Left<select value={left} onChange={e => setLeft(Number(e.target.value))}>{detail.Versions.map(v => <option key={v.ID} value={v.ID}>{shortSha(v.Digest)}</option>)}</select></label><label>Right<select value={right} onChange={e => setRight(Number(e.target.value))}>{detail.Versions.map(v => <option key={v.ID} value={v.ID}>{shortSha(v.Digest)}</option>)}</select></label><button disabled={!left || !right || left === right} onClick={() => void compare()}>Compare</button>{diff && <DiffView diff={diff} />}</section>}
     <h3>Found in</h3><ul>{detail.FoundIn.map((found, i) => <li key={i}>{found.Workspace} · {found.State} · {found.Paths.join(', ')}</li>)}</ul>
+    {['skill', 'plugin', 'rule'].includes(detail.Item.Kind) && <RefsSection itemId={detail.Item.ID} onSelect={id => onSelect?.(id)} onOpen={file => { const f = detail.Versions[0]?.Files.find(x => x.Path === file); if (f?.SHA) void open(f.Path, f.SHA); }} />}
     {detail.Bindings.length > 0 && <><h3>Runs on</h3><ul>{detail.Bindings.map((binding, i) => <li key={i}>{binding.Tool} · {binding.Event} · {binding.Matcher} · {binding.Config}</li>)}</ul></>}
   </article>;
 }

@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react';
-import type { ActionRequest, ActionResult, BackupRun, CatalogItem, Decision, DeleteSession, Diff, Groups, InventoryTarget, ItemDetail, ScanRequest, ScanResult, SessionDetail, Source, Suggestions, Workspace, WorkspaceItem } from './types';
+import type { ActionRequest, ActionResult, BackupRun, CatalogItem, Decision, DeleteSession, Diff, Groups, InventoryTarget, ItemDetail, ItemRefs, RefOverride, ScanRequest, ScanResult, SessionDetail, Source, Suggestions, Workspace, WorkspaceItem } from './types';
 
 export type CatalogQuery = { kind: string; tool: string; origin: number };
 
@@ -16,6 +16,8 @@ export interface ApiClient {
   item(id: number): Promise<ItemDetail>;
   diff(id: number, a: number, b: number): Promise<Diff>;
   blobText(sha: string): Promise<string>;
+  refs(id: number, workspace: number): Promise<ItemRefs>;
+  refOverride(id: number, workspace: number, o: RefOverride): Promise<ItemRefs>;
   action(req: ActionRequest): Promise<ActionResult>;
   backups(): Promise<BackupRun[]>;
   inventoryTargets(): Promise<InventoryTarget[]>;
@@ -58,6 +60,10 @@ export const http: ApiClient = {
   },
   sources: () => read<Source[]>('/api/sources'),
   item: (id) => read<ItemDetail>(`/api/items/${id}`),
+  refs: (id, workspace) => read<ItemRefs>(`/api/items/${id}/refs?workspace=${workspace}`),
+  refOverride: (id, workspace, o) => read<ItemRefs>(`/api/items/${id}/refs/override?workspace=${workspace}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(o),
+  }),
   diff: (id, a, b) => read<Diff>(`/api/items/${id}/diff?a=${a}&b=${b}`),
   async blobText(sha) {
     const response = await fetch(`/api/blobs/${encodeURIComponent(sha)}`);
