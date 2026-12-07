@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -52,6 +53,7 @@ func (c *Catalog) Workspaces() ([]api.Workspace, error) {
 		if out[i].Paths == nil {
 			out[i].Paths = []string{}
 		}
+		out[i].Gone = !out[i].Global && !anyExists(out[i].Paths)
 		items, err := c.WorkspaceItems(out[i].ID)
 		if err != nil {
 			return nil, err
@@ -398,4 +400,13 @@ func (c *Catalog) Blob(sha string) ([]byte, bool, error) {
 		return nil, false, ErrNotFound
 	}
 	return body, absent, err
+}
+
+func anyExists(paths []string) bool {
+	for _, p := range paths {
+		if _, err := os.Stat(p); err == nil {
+			return true
+		}
+	}
+	return false
 }

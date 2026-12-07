@@ -5,8 +5,8 @@ import { stubApi } from '../test-api';
 import { ItemPanel } from './ItemPanel';
 
 const workspaces = [
-  { ID: 1, Key: 'global', Name: 'Global', Remote: '', Global: true, Paths: [], Counts: {}, TakenOver: {}, LastSessionAt: '' },
-  { ID: 2, Key: 'github.com/example-org/example-app', Name: 'example-app', Remote: 'github.com/example-org/example-app', Global: false, Paths: ['/work/example-app'], Counts: {}, TakenOver: {}, LastSessionAt: '' },
+  { ID: 1, Key: 'global', Name: 'Global', Remote: '', Global: true, Paths: [], Gone: false, Counts: {}, TakenOver: {}, LastSessionAt: '' },
+  { ID: 2, Key: 'github.com/example-org/example-app', Name: 'example-app', Remote: 'github.com/example-org/example-app', Global: false, Paths: ['/work/example-app'], Gone: false, Counts: {}, TakenOver: {}, LastSessionAt: '' },
 ];
 const version = (ID: number) => ({ ID, Digest: `${ID}`.repeat(64).slice(0, 64), CreatedAt: '2026-12-01T00:00:00Z', Notes: [], Files: [], Origins: [] });
 const detail = (Kind: string) => ({
@@ -154,7 +154,7 @@ test('a memory offers Add to project only, for Claude', async () => {
 
 test('a folder added from the Project list becomes the target of Add to project', async () => {
   const action = vi.fn().mockResolvedValue(dryRun);
-  const added = { ID: 5, Key: 'github.com/acme/myelin', Name: 'myelin', Remote: 'github.com/acme/myelin', Global: false, Paths: ['/code/myelin'], Counts: {}, TakenOver: {}, LastSessionAt: '' };
+  const added = { ID: 5, Key: 'github.com/acme/myelin', Name: 'myelin', Remote: 'github.com/acme/myelin', Global: false, Paths: ['/code/myelin'], Gone: false, Counts: {}, TakenOver: {}, LastSessionAt: '' };
   const addWorkspace = vi.fn().mockRejectedValueOnce(new Error('"/nope" does not exist or is not a folder')).mockResolvedValue(added);
   const onChanged = vi.fn();
   const api = { ...stubApi, item: vi.fn().mockResolvedValue(detail('skill')), action, addWorkspace };
@@ -170,4 +170,12 @@ test('a folder added from the Project list becomes the target of Add to project'
   expect(onChanged).toHaveBeenCalled();
   await userEvent.click(screen.getByRole('button', { name: 'Add to project' }));
   expect(action).toHaveBeenLastCalledWith(expect.objectContaining({ Action: 'add_to_project', ItemID: 7, WorkspaceID: 5 }));
+});
+
+test('the Project list leaves out workspaces whose folders are gone', async () => {
+  const gone = { ...workspaces[1], ID: 3, Key: 'path:/old/pr-1104', Name: 'pr-1104', Remote: '', Paths: ['/old/pr-1104'], Gone: true };
+  const api = { ...stubApi, item: vi.fn().mockResolvedValue(detail('skill')) };
+  render(<ApiContext.Provider value={api}><ItemPanel itemId={7} workspaces={[...workspaces, gone]} onChanged={() => {}} /></ApiContext.Provider>);
+  const options = within(await screen.findByRole('combobox', { name: 'Project' })).getAllByRole('option').map(o => o.textContent);
+  expect(options).toEqual(['example-app', 'Add a folder…']);
 });

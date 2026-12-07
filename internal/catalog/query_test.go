@@ -2,6 +2,8 @@ package catalog
 
 import (
 	"errors"
+	"path/filepath"
+	"reflect"
 	"testing"
 )
 
@@ -63,5 +65,27 @@ func TestCatalogQueriesShowDiskAndBranchItems(t *testing.T) {
 	}
 	if _, err := c.Item(999); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("missing item err=%v", err)
+	}
+}
+
+func TestWorkspacesMarkFoldersThatAreGone(t *testing.T) {
+	c := openTest(t)
+	here := t.TempDir()
+	gone := filepath.Join(here, "removed")
+	for _, w := range []Workspace{{Path: here, Name: "here"}, {Path: gone, Name: "gone"}, {Name: "Global"}} {
+		if _, err := c.PutWorkspace(w); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rows, err := c.Workspaces()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]bool{}
+	for _, w := range rows {
+		got[w.Name] = w.Gone
+	}
+	if want := map[string]bool{"Global": false, "here": false, "gone": true}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("Gone = %v, want %v", got, want)
 	}
 }

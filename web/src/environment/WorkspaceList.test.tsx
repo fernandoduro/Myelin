@@ -4,7 +4,7 @@ import type { Workspace } from '../api/types';
 import { WorkspaceList } from './WorkspaceList';
 
 const workspace = (ID: number, Name: string, LastSessionAt: string, Global = false): Workspace => ({
-  ID, Name, Key: Global ? 'global' : Name, Remote: '', Global, Paths: [], Counts: {}, TakenOver: {}, LastSessionAt,
+  ID, Name, Key: Global ? 'global' : Name, Remote: '', Global, Paths: [], Gone: false, Counts: {}, TakenOver: {}, LastSessionAt,
 });
 
 test('Global stays first and projects sort by recent session or name', async () => {

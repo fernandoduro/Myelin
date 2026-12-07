@@ -52,9 +52,11 @@ type Workspace struct {
 	Key, Name, Remote string
 	Global            bool
 	Paths             []string
-	Counts            map[string]int
-	TakenOver         map[string]time.Time
-	LastSessionAt     time.Time
+	// Gone: none of Paths exists on this machine any more.
+	Gone          bool
+	Counts        map[string]int
+	TakenOver     map[string]time.Time
+	LastSessionAt time.Time
 }
 
 // AddWorkspace registers a folder as a project workspace.

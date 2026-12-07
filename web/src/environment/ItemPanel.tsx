@@ -49,7 +49,7 @@ export function ItemPanel({ itemId, workspaces, onChanged }: { itemId: number; w
 const sourceStates: Record<string, string> = { newer: 'newer than the catalog', same: 'matches the catalog', missing: 'missing', older: 'matches an earlier catalog version' };
 
 function SkillActions({ detail, workspaces, onAction, onAdded }: { detail: ItemDetail; workspaces: Workspace[]; onAction: (r: ActionRequest) => void; onAdded: () => void }) {
-  const projects = workspaces.filter(w => !w.Global);
+  const projects = workspaces.filter(w => !w.Global && !w.Gone);
   const [tools, setTools] = useState<string[]>(detail.Item.Tools);
   const [project, setProject] = useState(projects[0]?.ID || 0);
   const ItemID = detail.Item.ID;
@@ -101,7 +101,7 @@ function Unsupported({ cell }: { cell: Capability }) {
 
 function ExclusionSection({ detail, workspaces, onAction, onAdded }: { detail: ItemDetail; workspaces: Workspace[]; onAction: (r: ActionRequest) => void; onAdded: () => void }) {
   const exclusions = detail.Exclusions ?? [];
-  const projects = workspaces.filter(w => !w.Global && !exclusions.some(x => x.WorkspaceID === w.ID && x.State !== 'inactive'));
+  const projects = workspaces.filter(w => !w.Global && !w.Gone && !exclusions.some(x => x.WorkspaceID === w.ID && x.State !== 'inactive'));
   const cells = (detail.Capabilities ?? []).filter(c => c.Op === 'exclude' && c.Scope === 'project' && c.Kind === detail.Item.Kind);
   const globalActive = detail.Placements.some(p => workspaces.find(w => w.ID === p.WorkspaceID)?.Global && (p.State === 'active' || p.State === 'drift'));
   const [project, setProject] = useState(projects[0]?.ID || 0);
