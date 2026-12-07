@@ -1,4 +1,5 @@
 export type ActivitySort = 'recent' | 'name';
+export type ItemSort = ActivitySort | 'waste';
 
 export function sortByActivity<T extends { Name: string; Key: string; LastSessionAt: string }>(rows: T[], sort: ActivitySort): T[] {
   const time = (value: string) => { const n = Date.parse(value); return Number.isNaN(n) ? 0 : n; };
