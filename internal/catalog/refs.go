@@ -54,7 +54,7 @@ func (idx refIndex) add(key string, id int64) {
 func (c *Catalog) refIndex() (refIndex, error) {
 	idx := refIndex{items: map[int64]*refItem{}, byKey: map[string][]int64{}}
 	type itemRow struct {
-		id                                     int64
+		id                                        int64
 		key, name, kind, tools, origin, workspace string
 	}
 	rows, err := c.db.Query(`SELECT i.id, i.key, i.name, i.kind, i.tools, COALESCE(o.path,''), COALESCE(o.workspace,'')
