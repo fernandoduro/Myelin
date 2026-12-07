@@ -165,7 +165,7 @@ A Global Hermes skill is copied into `~/.agents/hermes-skills`, the folder Herme
 
 ## Upgrading from project-appraisal
 
-myelin was called project-appraisal. It still recognizes the old `<!-- appraisal:item … -->` rule markers and `# >>> project-appraisal` exclude blocks, and rewrites them with the new names the next time it writes that block. Move your data folder from `~/.local/share/project-appraisal/appraisal.db` to `~/.local/share/myelin/myelin.db`, and set `MYELIN_VAULT` instead of `APPRAISAL_VAULT`.
+myelin was called project-appraisal. It still recognizes the old `<!-- appraisal:item … -->` rule markers and `# >>> project-appraisal` exclude blocks, and rewrites them with the new names the next time it writes that block. Move your data folder from `~/.local/share/project-appraisal/` to `~/.local/share/myelin/` and rename `appraisal.db` in it to `myelin.db`, move `~/.config/project-appraisal/tags.tsv` to `~/.config/myelin/tags.tsv`, and set `MYELIN_VAULT` instead of `APPRAISAL_VAULT`.
 
 ## License
 
