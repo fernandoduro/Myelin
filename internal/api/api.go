@@ -3,10 +3,15 @@ package api
 import "time"
 
 type Session struct {
-	ID, Provider, Title, Scope, Cwd string
-	Start                           time.Time
-	Tokens                          int64
-	Child                           bool
+	ID, Provider, Title, Scope, Cwd, SourcePath string
+	Start                                       time.Time
+	Tokens                                      int64
+	Child, CanDeleteTranscript                  bool
+}
+
+type DeleteSession struct {
+	ID               string
+	DeleteTranscript bool
 }
 
 type Totals struct {

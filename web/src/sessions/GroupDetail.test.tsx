@@ -7,7 +7,7 @@ test('merge, rename and split send the legacy decisions', async () => {
   const onDecide = vi.fn();
   const a = g('claude:a', { Sessions: [s('claude:a'), s('claude:b')] });
   const other = g('claude:z', { Name: 'Other' });
-  render(<GroupDetail group={a} groups={[a, other]} query="" onDecide={onDecide} onOpenSession={vi.fn()} />);
+  render(<GroupDetail group={a} groups={[a, other]} query="" onDecide={onDecide} onOpenSession={vi.fn()} onDelete={vi.fn()} />);
   await userEvent.click(screen.getByRole('button', { name: 'Merge into' }));
   expect(onDecide).toHaveBeenLastCalledWith([{ Kind: 'merge', A: 'claude:a', B: 'claude:z', Name: '' }]);
   await userEvent.type(screen.getByRole('textbox', { name: 'Group name' }), 'Feature X');

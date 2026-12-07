@@ -72,14 +72,16 @@ func main() {
 		fatal(err)
 	}
 	defer st.Close()
+	claudeRoot := filepath.Join(envOr("CLAUDE_CONFIG_DIR", filepath.Join(home, ".claude")), "projects")
+	codexHome := envOr("CODEX_HOME", filepath.Join(home, ".codex"))
+	hermesHome := envOr("HERMES_HOME", defaultHermesHome(home, xdgData))
 
 	switch cmd {
 	case "sweep":
-		hermesHome := envOr("HERMES_HOME", defaultHermesHome(home, xdgData))
 		cfg := sweep.Config{
-			ClaudeProjects: filepath.Join(envOr("CLAUDE_CONFIG_DIR", filepath.Join(home, ".claude")), "projects"),
+			ClaudeProjects: claudeRoot,
 			ClaudeArchives: claudeArchives(*data),
-			CodexHome:      envOr("CODEX_HOME", filepath.Join(home, ".codex")),
+			CodexHome:      codexHome,
 			HermesHome:     hermesHome,
 			VaultRoot:      *vault,
 			Home:           home,
@@ -125,7 +127,8 @@ func main() {
 		if err != nil {
 			fatal(err)
 		}
-		srv := &web.Server{Store: st, Threshold: *threshold, Catalog: cat, Env: env, TagsFile: tagsPath(home)}
+		srv := &web.Server{Store: st, Threshold: *threshold, Catalog: cat, Env: env, TagsFile: tagsPath(home),
+			ClaudeRoot: claudeRoot, CodexRoot: codexHome, HermesHome: hermesHome}
 		fmt.Printf("http://%s\n", *addr)
 		if err := http.ListenAndServe(*addr, srv.Handler()); err != nil {
 			fatal(err)

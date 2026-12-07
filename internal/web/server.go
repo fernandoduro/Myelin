@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"embed"
 	"encoding/json"
 	"io/fs"
@@ -26,11 +27,15 @@ var dist embed.FS
 const maxBody = 64 << 10
 
 type Server struct {
-	Store     *store.Store
-	Threshold float64
-	Catalog   *catalog.Catalog
-	Env       *environment.Env
-	TagsFile  string
+	Store        *store.Store
+	Threshold    float64
+	Catalog      *catalog.Catalog
+	Env          *environment.Env
+	TagsFile     string
+	ClaudeRoot   string
+	CodexRoot    string
+	HermesHome   string
+	DeleteHermes func(ctx context.Context, profile, id string) error
 }
 
 func (s *Server) Handler() http.Handler {
@@ -54,6 +59,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/blobs/{sha}", s.withCatalog(s.blob))
 	mux.HandleFunc("GET /api/session", s.session)
 	mux.HandleFunc("POST /api/decisions", s.decide)
+	mux.HandleFunc("POST /api/sessions/delete", s.delete)
 	mux.HandleFunc("POST /api/actions", s.withEnv(s.actions))
 	mux.HandleFunc("GET /api/backups", s.withEnv(s.backups))
 	mux.HandleFunc("GET /api/capabilities", s.withEnv(s.capabilities))
@@ -123,7 +129,8 @@ func (s *Server) groups(w http.ResponseWriter, r *http.Request) {
 		for _, id := range g.Sessions {
 			ss := byID[id]
 			v.Sessions = append(v.Sessions, api.Session{ID: id, Provider: ss.Provider, Title: ss.Title, Scope: derived[id].Scope, Cwd: ss.Cwd,
-				Start: ss.StartedAt, Tokens: ss.TotalTokens(), Child: ss.ParentID != ""})
+				SourcePath: ss.SourcePath, Start: ss.StartedAt, Tokens: ss.TotalTokens(), Child: ss.ParentID != "",
+				CanDeleteTranscript: s.canDeleteTranscript(ss)})
 		}
 		views = append(views, v)
 	}

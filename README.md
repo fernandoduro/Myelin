@@ -41,6 +41,8 @@ Requires Go 1.26+. Node is only needed to rebuild the web UI, because the built 
 
 Sessions are grouped by piece of work. Each group shows token totals by provider and model, with a drill-down to its sessions. Automatic links are certain evidence only: a continuation or resume, a shared PR or issue, a shared non-default branch, a shared Vault note, or a Hermes session started from a Claude session in the same folder. Your edits (merge, split, detach, nest, rename, unlink) are stored as decisions and win over automatic links on every later sweep.
 
+A session's **Delete…** button removes it from myelin and keeps it out of later sweeps, without touching its transcript. With a second confirmation, it can also delete the transcript: the JSONL file for Claude Code or Codex, only when the file lies inside that tool's own folder and holds no other session, or the Hermes session through `hermes sessions delete`, which may also delete its delegated child sessions.
+
 Groups sort by most recent activity, or by most tokens. Token counts are usage as recorded by each tool, deduplicated per API request. They are not a bill.
 
 ## Environment

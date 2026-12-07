@@ -10,9 +10,15 @@ export interface Session {
   Title: string;
   Scope: string;
   Cwd: string;
+  SourcePath: string;
   Start: string;
   Tokens: number /* int64 */;
   Child: boolean;
+  CanDeleteTranscript: boolean;
+}
+export interface DeleteSession {
+  ID: string;
+  DeleteTranscript: boolean;
 }
 export interface Totals {
   Input: number /* int64 */;
