@@ -1,7 +1,8 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ItemUsage, LoadUsage, UsageCounts } from '../api/types';
 import { ItemList } from '../environment/ItemList';
+import { Tip } from './Tip';
 import { UsageSection } from './UsageSection';
 import { badge, countsFor, sortByWaste, tips } from './usage';
 
@@ -51,4 +52,25 @@ test('the usage section explains each number on hover and splits by workspace', 
   expect(screen.getByRole('row', { name: /acme-api 8 32.0k 2/ })).toBeInTheDocument();
   render(<UsageSection usage={item} kind="rule" workspaces={workspaces} days={0} />);
   expect(screen.getAllByText('Used in')).toHaveLength(1);
+});
+
+test('a tip closes on Escape and on scroll', async () => {
+  render(<Tip text="what it counts">Context</Tip>);
+  await userEvent.hover(screen.getByText('Context'));
+  expect(screen.getByRole('tooltip')).toBeInTheDocument();
+  await userEvent.keyboard('{Escape}');
+  expect(screen.queryByRole('tooltip')).toBeNull();
+  await userEvent.hover(screen.getByText('Context'));
+  fireEvent.scroll(window);
+  expect(screen.queryByRole('tooltip')).toBeNull();
+});
+
+test('a badge tip describes its row button and shows when the button gets keyboard focus', async () => {
+  const row = { ItemID: 7, Kind: 'skill', Name: 'code-review', Description: '', Tools: ['Claude'], State: 'active', Reason: '', Builtin: '', Paths: [], PlacementID: 1, VersionID: 1 };
+  render(<ItemList rows={[row]} onSelect={() => {}} counts={id => countsFor(usage, id, 1)} />);
+  const button = screen.getByRole('button');
+  expect(button).toHaveAccessibleDescription(`${tips.unused} ${tips.context}`);
+  await userEvent.tab();
+  expect(button).toHaveFocus();
+  expect(screen.getByRole('tooltip')).toHaveTextContent(tips.unused);
 });
