@@ -66,3 +66,17 @@ func TestSkillReadsFindsSkillFolders(t *testing.T) {
 		t.Fatalf("SkillReads = %v", got)
 	}
 }
+
+func TestSkillReadsCountsOnlyReadCommands(t *testing.T) {
+	got := SkillReads(`{"cmd":"ls /a/skills/listed/SKILL.md; rg -n foo /a/skills/searched/SKILL.md; cat > /a/skills/written/SKILL.md; sed -n '1,80p' /a/skills/paged/SKILL.md"}`)
+	if len(got) != 1 || got[0] != "paged" {
+		t.Fatalf("SkillReads = %v", got)
+	}
+}
+
+func TestListingFoldersMapsSkillFolderToListedName(t *testing.T) {
+	got := ListingFolders("- plugin-management:plugin-management: Manage plugins (file: r2/cache/pm/skills/plugin-management/SKILL.md)\n- api-design: Design endpoints (file: r0/api-design/SKILL.md)\n- bare: No file\n")
+	if got["plugin-management"] != "plugin-management:plugin-management" || got["api-design"] != "api-design" || len(got) != 2 {
+		t.Fatalf("ListingFolders = %v", got)
+	}
+}

@@ -138,3 +138,21 @@ func TestParseSplitsGeneratedAgentsMDIntoRuleSections(t *testing.T) {
 		t.Errorf("a rules-build AGENTS.md must count by RULES.md section: %v", got)
 	}
 }
+
+func TestParseCountsAPluginSkillReadUnderItsListedName(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "sessions", "rollout-t11.jsonl")
+	write(t, p, `{"timestamp":"2026-11-04T09:00:00Z","type":"session_meta","payload":{"id":"t11","cwd":"/work/repo","source":"cli"}}
+{"timestamp":"2026-11-04T09:00:00Z","type":"world_state","payload":{"full":true,"state":{"host_skills":{"body":"### Available skills\n- plugin-management:plugin-management: Manage plugins (file: r2/cache/pm/skills/plugin-management/SKILL.md)\n"}}}}
+{"timestamp":"2026-11-04T09:00:01Z","type":"response_item","payload":{"type":"function_call","name":"exec_command","arguments":"{\"cmd\":\"cat /home/u/.codex/plugins/cache/pm/skills/plugin-management/SKILL.md\"}"}}
+`)
+	s, _, err := ParseFile(p, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, l := range s.Loads {
+		if l.Name == "plugin-management:plugin-management" && l.Uses == 1 {
+			return
+		}
+	}
+	t.Errorf("the read must count for the listed plugin name: %+v", s.Loads)
+}

@@ -80,6 +80,7 @@ type parser struct {
 	lastTotal  *tokens
 	totalModel string
 	skipped    int
+	listed     map[string]string
 }
 
 func Discover(home string) ([]string, error) {
@@ -202,6 +203,12 @@ func (p *parser) world(w worldState) {
 			body = body[i:]
 		}
 		loads.Offer(&p.s, body)
+		for folder, name := range loads.ListingFolders(body) {
+			if p.listed == nil {
+				p.listed = map[string]string{}
+			}
+			p.listed[folder] = name
+		}
 	}
 	if md := w.State.AgentsMD; md != nil && md.Text != "" {
 		name := "AGENTS.md"
@@ -214,6 +221,9 @@ func (p *parser) world(w worldState) {
 
 func (p *parser) useSkills(text string) {
 	for _, name := range loads.SkillReads(text) {
+		if listed, ok := p.listed[name]; ok {
+			name = listed
+		}
 		p.s.Use(model.LoadSkill, name)
 	}
 }

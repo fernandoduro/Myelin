@@ -84,7 +84,20 @@ func outside(text string, blocks []envfs.Block) string {
 	return b.String()
 }
 
-var skillRead = regexp.MustCompile(`([A-Za-z0-9_][A-Za-z0-9._-]*)/SKILL\.md`)
+// skillRead matches a SKILL.md opened by a read command in the same shell segment; listing, searching or
+// writing the file is not a use.
+var skillRead = regexp.MustCompile(`\b(?:cat|head|tail|less|bat|nl|sed)\b[^|;&>\n]*?([A-Za-z0-9_][A-Za-z0-9._-]*)/SKILL\.md`)
+
+var listingFile = regexp.MustCompile(`(?m)^- (\S+?)(?: \([^)\n]*\))?: .*\(file: [^)\n]*?([A-Za-z0-9_][A-Za-z0-9._-]*)/SKILL\.md\)`)
+
+// ListingFolders maps the folder of each listed skill's SKILL.md to the name it is listed under.
+func ListingFolders(text string) map[string]string {
+	out := map[string]string{}
+	for _, m := range listingFile.FindAllStringSubmatch(text, -1) {
+		out[m[2]] = m[1]
+	}
+	return out
+}
 
 // SkillReads returns the skill names whose SKILL.md a command or tool input reads.
 func SkillReads(text string) []string {
