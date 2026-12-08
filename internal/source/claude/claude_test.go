@@ -106,6 +106,7 @@ func TestParseSubagentAndDiscover(t *testing.T) {
 const loadsLog = `{"type":"attachment","sessionId":"s3","cwd":"/work/repo","timestamp":"2026-11-03T10:00:00Z","uuid":"a1","parentUuid":null,"attachment":{"type":"skill_listing","isInitial":true,"names":["code-review","release-notes"],"content":"- code-review: Review a diff\n"}}
 {"type":"attachment","sessionId":"s3","timestamp":"2026-11-03T10:00:00Z","uuid":"a2","parentUuid":"a1","attachment":{"type":"instructions","files":[{"path":"/work/repo/CLAUDE.md","type":"Project","content":"Run make test.\n"},{"path":"/home/u/.claude/projects/x/memory/MEMORY.md","type":"AutoMem","content":"- [a](a.md)\n"}]}}
 {"type":"assistant","sessionId":"s3","timestamp":"2026-11-03T10:00:05Z","requestId":"r1","uuid":"a3","parentUuid":"a2","message":{"model":"claude-opus-5-5","content":[{"type":"tool_use","name":"Skill","input":{"skill":"code-review"}}],"usage":{"input_tokens":1,"output_tokens":1,"cache_read_input_tokens":0,"cache_creation_input_tokens":0}}}
+{"type":"user","sessionId":"s3","timestamp":"2026-11-03T10:00:09Z","uuid":"a4","parentUuid":"a3","message":{"role":"user","content":"<command-message>release-notes</command-message>\n<command-name>/release-notes</command-name>\n<command-args>v2</command-args>"}}
 `
 
 func TestParseRecordsLoadedAndUsedItems(t *testing.T) {
@@ -122,8 +123,8 @@ func TestParseRecordsLoadedAndUsedItems(t *testing.T) {
 	if l := got["skill code-review"]; l.Chars != len("- code-review: Review a diff") || l.Uses != 1 {
 		t.Errorf("code-review = %+v", l)
 	}
-	if l, ok := got["skill release-notes"]; !ok || l.Chars != 0 || l.Uses != 0 {
-		t.Errorf("a listed name without text = %+v %v", l, ok)
+	if l, ok := got["skill release-notes"]; !ok || l.Chars != 0 || l.Uses != 1 {
+		t.Errorf("a listed name without text, run as /release-notes = %+v %v", l, ok)
 	}
 	if l := got["rule /work/repo/CLAUDE.md"]; l.Chars != len("Run make test.\n") {
 		t.Errorf("CLAUDE.md = %+v", l)

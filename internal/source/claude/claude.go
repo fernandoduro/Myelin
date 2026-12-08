@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 
@@ -192,6 +193,9 @@ func (p *parser) attachment(a *attachment) {
 	}
 }
 
+// slashCommand is how Claude Code records a typed /name: the skill runs without a Skill tool call.
+var slashCommand = regexp.MustCompile(`<command-name>/([^<\s]+)</command-name>`)
+
 func (p *parser) user(raw json.RawMessage) {
 	var text string
 	if len(raw) > 0 && raw[0] == '"' {
@@ -208,6 +212,9 @@ func (p *parser) user(raw json.RawMessage) {
 			}
 		}
 		text = strings.Join(parts, "\n")
+	}
+	for _, m := range slashCommand.FindAllStringSubmatch(text, -1) {
+		p.s.Use(model.LoadSkill, m[1])
 	}
 	text = signals.CleanPrompt(text)
 	if signals.IsNoisePrompt(text) {
