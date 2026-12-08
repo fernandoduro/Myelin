@@ -8,14 +8,16 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 
+	"github.com/fernandoduro/myelin/internal/loads"
 	"github.com/fernandoduro/myelin/internal/model"
 	"github.com/fernandoduro/myelin/internal/signals"
 )
 
-const ParserVersion = 1
+const ParserVersion = 2
 
 type tokenUsage struct {
 	InputTokens  int64 `json:"input_tokens"`
@@ -25,23 +27,35 @@ type tokenUsage struct {
 }
 
 type record struct {
-	Type         string  `json:"type"`
-	Cwd          string  `json:"cwd"`
-	GitBranch    string  `json:"gitBranch"`
-	Timestamp    string  `json:"timestamp"`
-	IsMeta       bool    `json:"isMeta"`
-	RequestID    string  `json:"requestId"`
-	UUID         string  `json:"uuid"`
-	ParentUUID   *string `json:"parentUuid"`
-	LeafUUID     string  `json:"leafUuid"`
-	AITitle      string  `json:"aiTitle"`
-	PRNumber     int     `json:"prNumber"`
-	PRRepository string  `json:"prRepository"`
+	Type         string      `json:"type"`
+	Cwd          string      `json:"cwd"`
+	GitBranch    string      `json:"gitBranch"`
+	Timestamp    string      `json:"timestamp"`
+	IsMeta       bool        `json:"isMeta"`
+	RequestID    string      `json:"requestId"`
+	UUID         string      `json:"uuid"`
+	ParentUUID   *string     `json:"parentUuid"`
+	LeafUUID     string      `json:"leafUuid"`
+	AITitle      string      `json:"aiTitle"`
+	PRNumber     int         `json:"prNumber"`
+	PRRepository string      `json:"prRepository"`
+	Attachment   *attachment `json:"attachment"`
 	Message      *struct {
 		Model   string          `json:"model"`
 		Content json.RawMessage `json:"content"`
 		Usage   *tokenUsage     `json:"usage"`
 	} `json:"message"`
+}
+
+type attachment struct {
+	Type    string          `json:"type"`
+	Names   []string        `json:"names"`
+	Content json.RawMessage `json:"content"`
+	Files   []struct {
+		Path    string `json:"path"`
+		Content string `json:"content"`
+		Type    string `json:"type"`
+	} `json:"files"`
 }
 
 type block struct {
@@ -154,8 +168,33 @@ func (p *parser) apply(rec *record) {
 		if rec.Message != nil {
 			p.assistant(rec, ts)
 		}
+	case "attachment":
+		if rec.Attachment != nil {
+			p.attachment(rec.Attachment)
+		}
 	}
 }
+
+func (p *parser) attachment(a *attachment) {
+	switch a.Type {
+	case "skill_listing":
+		var content string
+		_ = json.Unmarshal(a.Content, &content)
+		loads.Offer(&p.s, content)
+		for _, name := range a.Names {
+			p.s.Offer(model.LoadSkill, name, 0)
+		}
+	case "instructions":
+		for _, f := range a.Files {
+			if f.Type != "AutoMem" {
+				loads.OfferRules(&p.s, f.Path, f.Content)
+			}
+		}
+	}
+}
+
+// slashCommand is how Claude Code records a typed /name: the skill runs without a Skill tool call.
+var slashCommand = regexp.MustCompile(`<command-name>/([^<\s]+)</command-name>`)
 
 func (p *parser) user(raw json.RawMessage) {
 	var text string
@@ -173,6 +212,9 @@ func (p *parser) user(raw json.RawMessage) {
 			}
 		}
 		text = strings.Join(parts, "\n")
+	}
+	for _, m := range slashCommand.FindAllStringSubmatch(text, -1) {
+		p.s.Use(model.LoadSkill, m[1])
 	}
 	text = signals.CleanPrompt(text)
 	if signals.IsNoisePrompt(text) {
@@ -217,6 +259,7 @@ func (p *parser) tool(b block, ts time.Time) {
 		FilePath     string `json:"file_path"`
 		NotebookPath string `json:"notebook_path"`
 		Command      string `json:"command"`
+		Skill        string `json:"skill"`
 	}
 	_ = json.Unmarshal(b.Input, &in)
 	switch b.Name {
@@ -224,6 +267,8 @@ func (p *parser) tool(b block, ts time.Time) {
 		p.s.AddFile(in.FilePath)
 	case "NotebookEdit":
 		p.s.AddFile(in.NotebookPath)
+	case "Skill":
+		p.s.Use(model.LoadSkill, in.Skill)
 	case "Bash":
 		if signals.IsLaunchCommand(in.Command) {
 			p.s.Launches = append(p.s.Launches, ts)

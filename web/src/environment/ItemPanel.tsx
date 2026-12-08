@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
-import type { ActionRequest, Capability, Diff, Exclusion, ItemDetail, Placement, Workspace } from '../api/types';
+import type { ActionRequest, Capability, Diff, Exclusion, ItemDetail, ItemUsage, Placement, Workspace } from '../api/types';
+import { UsageSection } from '../usage/UsageSection';
+import type { UsageWindow } from '../usage/usage';
 import { useApi } from '../api/client';
 import { shortSha } from '../format';
 import { ActionDialog } from './ActionDialog';
@@ -7,7 +9,7 @@ import { request } from './actions';
 import { DiffView } from './DiffView';
 import { stateLabel } from './state';
 
-export function ItemPanel({ itemId, workspaces, onChanged }: { itemId: number; workspaces: Workspace[]; onChanged: () => void }) {
+export function ItemPanel({ itemId, workspaces, onChanged, usage, days = 30 }: { itemId: number; workspaces: Workspace[]; onChanged: () => void; usage?: ItemUsage; days?: UsageWindow }) {
   const api = useApi();
   const [detail, setDetail] = useState<ItemDetail | null>(null);
   const [error, setError] = useState('');
@@ -32,6 +34,7 @@ export function ItemPanel({ itemId, workspaces, onChanged }: { itemId: number; w
   if (error && !detail) return <p role="alert">{error}</p>;
   if (!detail) return <p className="muted">Loading item…</p>;
   return <article className="item-panel"><h2>{detail.Item.Name}</h2>{detail.Item.Description && <p>{detail.Item.Description}</p>}<p className="muted">{detail.Item.Tools.join(' + ')}</p>{error && <p role="alert">{error}</p>}
+    <UsageSection usage={usage} kind={detail.Item.Kind} workspaces={workspaces} days={days} />
     {pending && <ActionDialog request={pending} onClose={closeDialog} />}
     {['skill', 'hook', 'plugin', 'memory', 'rule'].includes(detail.Item.Kind)
       ? <SkillActions detail={detail} workspaces={workspaces} onAction={setPending} />

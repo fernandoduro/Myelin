@@ -251,3 +251,38 @@ type ScanResult struct {
 	Listed, Ingested, NewItems, NewVersions int
 	Skipped                                 map[string]int
 }
+
+// LoadUsage ties session tokens to workspaces and catalog items over a window starting at Since (zero: all time).
+type LoadUsage struct {
+	Since      time.Time
+	Workspaces []WorkspaceUsage
+	Items      []ItemUsage
+}
+
+type WorkspaceUsage struct {
+	WorkspaceID int64
+	Sessions    int
+	Tokens      int64
+}
+
+type ItemUsage struct {
+	ItemID      int64
+	UsageCounts `tstype:",extends"`
+	ByWorkspace []ItemWorkspaceUsage
+}
+
+type ItemWorkspaceUsage struct {
+	WorkspaceID int64
+	UsageCounts `tstype:",extends"`
+}
+
+// UsageCounts: ContextTokens estimates what carrying the item cost (its size in characters / 4, times each
+// session's requests). UsedTokens totals the sessions that used it; it is not caused by the item.
+type UsageCounts struct {
+	ListedSessions int
+	ContextTokens  int64
+	UsedSessions   int
+	Uses           int
+	UsedTokens     int64
+	LastUsed       time.Time
+}

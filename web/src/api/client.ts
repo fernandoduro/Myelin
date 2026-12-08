@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react';
-import type { ActionRequest, ActionResult, BackupRun, CatalogItem, Decision, DeleteSession, Diff, Groups, InventoryTarget, ItemDetail, ScanRequest, ScanResult, SessionDetail, Source, Suggestions, Workspace, WorkspaceItem } from './types';
+import type { ActionRequest, ActionResult, BackupRun, CatalogItem, Decision, DeleteSession, Diff, Groups, InventoryTarget, ItemDetail, LoadUsage, ScanRequest, ScanResult, SessionDetail, Source, Suggestions, Workspace, WorkspaceItem } from './types';
 
 export type CatalogQuery = { kind: string; tool: string; origin: number };
 
@@ -21,6 +21,7 @@ export interface ApiClient {
   inventoryTargets(): Promise<InventoryTarget[]>;
   scanMachine(req: ScanRequest): Promise<ScanResult[]>;
   importInventory(file: File): Promise<ScanResult>;
+  usage(days: number): Promise<LoadUsage>;
 }
 
 async function read<T>(url: string, init?: RequestInit): Promise<T> {
@@ -81,6 +82,7 @@ export const http: ApiClient = {
     headers: { 'Content-Type': 'application/json' },
     body: file,
   }),
+  usage: (days) => read<LoadUsage>(`/api/usage?days=${days}`),
 };
 
 export const ApiContext = createContext<ApiClient>(http);

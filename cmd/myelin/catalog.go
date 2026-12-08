@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/fernandoduro/myelin/agent-inventory/scan"
 	"github.com/fernandoduro/myelin/internal/api"
@@ -22,6 +23,7 @@ type catalogEnv struct {
 	Scan                           scan.Config
 	CursorUserDirs                 []string
 	Out                            io.Writer
+	Now                            func() time.Time
 }
 
 type multi []string
@@ -100,7 +102,7 @@ func scanMachine(st *store.Store, c *catalog.Catalog, env catalogEnv, o machineS
 
 func runCatalog(args []string, env catalogEnv) error {
 	if len(args) == 0 {
-		return fmt.Errorf("catalog needs scan, import, export, list, show or status")
+		return fmt.Errorf("catalog needs scan, import, export, list, show, usage or status")
 	}
 	if env.Out == nil {
 		env.Out = io.Discard
@@ -119,11 +121,17 @@ func runCatalog(args []string, env catalogEnv) error {
 		noSessions = fs.Bool("no-sessions", false, "do not add workspaces from sessions")
 		noSetRepos = fs.Bool("no-set-repos", false, "do not read set repo branches")
 	}
-	kind := fs.String("kind", "", "list: only this kind")
+	kind := fs.String("kind", "", "list, usage: only this kind")
+	var days *int
+	var usageWS *string
+	if sub == "usage" {
+		days = fs.Int("days", 30, "sessions of the last N days (0: all)")
+		usageWS = fs.String("workspace", "", "counts for this workspace (path, ID, or global for every session)")
+	}
 	if err := fs.Parse(args[1:]); err != nil {
 		return err
 	}
-	if !slices.Contains([]string{"scan", "status", "import", "export", "list", "show"}, sub) {
+	if !slices.Contains([]string{"scan", "status", "import", "export", "list", "show", "usage"}, sub) {
 		return fmt.Errorf("unknown catalog command %q", sub)
 	}
 	if (sub == "import" || sub == "export") && len(fs.Args()) != 1 {
@@ -156,6 +164,8 @@ func runCatalog(args []string, env catalogEnv) error {
 		return nil
 	case "show":
 		return showItem(c, fs.Arg(0), env.Out)
+	case "usage":
+		return printUsage(st, c, usageOptions{Days: *days, Workspace: *usageWS, Kind: *kind, Now: env.Now}, env.Out)
 	case "export":
 		return exportCatalog(c, fs.Arg(0), env.Host, env.Out)
 	case "scan":
