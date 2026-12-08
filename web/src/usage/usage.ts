@@ -9,7 +9,7 @@ export const tips = {
   context: "Estimated tokens spent carrying it: its size in characters ÷ 4, times the model requests of each session that carried it. Most of it is cache reads, which cost less than fresh input. An estimate, not a bill.",
   used: 'Sessions that used the skill: Claude Code called it, or Codex read its SKILL.md. Rules have no use event, so they only show what carrying them cost.',
   usedTokens: 'Total tokens of the sessions that used it. Those sessions spent them on the whole task, not on this skill.',
-  unused: 'Carried in these sessions and never used. A candidate to exclude here or deactivate.',
+  unused: 'Carried in these sessions and never used. A candidate to exclude here or deactivate. Sessions whose transcript was deleted before myelin read it are not counted.',
   window: 'Which sessions the token numbers count, by when they last ran.',
   sort: 'Most context, least used puts first what costs the most to carry and is used the least: the items to cut first.',
 };
