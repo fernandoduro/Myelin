@@ -14,7 +14,7 @@ Myelin is the coating on nerve fibres that makes signals travel faster and cost 
 
 ![A project in the Environment view: the Flutter, Laravel and WordPress skills are excluded from the Go API](docs/images/environment-project.png)
 
-Everything runs locally. The web UI binds to loopback only.
+The database and web UI run on your machine; the UI binds to loopback by default. Catalog scanning and rule-based session grouping need no model or API key. Optional judging, suggestions and location probes can call model providers. See [Privacy](#privacy).
 
 ## What it looks like
 
@@ -47,22 +47,27 @@ myelin edits the files your agents load, so it is built to be safe to point at a
 - Nothing is written until the per-machine location table (`internal/locations/locations.json`) has been confirmed with `myelin env probe-locations`.
 - Scanning and browsing the catalog never change agent files.
 
-## Build
+## Build and first run
 
-Requires Go 1.26+. Node is only needed to rebuild the web UI, because the built assets are committed.
+Install Go 1.26.2 or newer. Node is needed only to rebuild the web UI; the built assets are committed. Myelin reads the local configuration of whichever supported agents you use, so you do not need to install all four. No TypeSafe account or API key is needed for the steps below.
 
     go build -o myelin ./cmd/myelin    # uses the committed web assets; no scanner downloads
     make build                          # rebuilds the web UI (Node), the scanner downloads, then the binary
     make test                           # Go tests for both modules, then the UI tests
 
-## Quick start
+From the repository root, build the binary, then run:
 
-    ./myelin sweep --no-judge      # read every session; rules-only linking, no network
-    ./myelin status                # token totals per group
-    ./myelin catalog scan          # put this machine's skills, rules, memories, hooks and plugins in the catalog
-    ./myelin serve                 # http://127.0.0.1:7790
+    ./myelin sweep --no-judge                  # read Claude Code, Codex and Hermes sessions; link by rules only
+    ./myelin catalog scan                      # catalog this machine's agent files
+    ./myelin catalog scan --workspace /path/to/project  # include a project with no recorded session
+    ./myelin status                            # inspect session and grouping counts
+    ./myelin serve                             # open http://127.0.0.1:7790
 
-`myelin sweep` without `--no-judge` asks a model to judge the session pairs the rules cannot settle (TypeSafe JEV, with `--max-judgments` as the budget, default 500). See [Privacy](#privacy) for what that sends.
+`catalog scan` does not call JEV. It scans global agent files and discovers project folders from stored sessions and Cursor workspaces. Use `--workspace DIR` for a specific project or `--scan DIR` to find git projects under a directory. You can scan without sweeping first, but then project discovery relies on Cursor workspaces and those explicit paths. The scan builds the catalog in Myelin's local database; it does not place items into agent configuration.
+
+The UI lets you inspect sessions, catalog items and workspaces after these steps. To activate a catalog item, first confirm where agents load skills with `./myelin env probe-locations --apply`. The current probe requires working Claude and Codex CLIs, calls their models, and asks for a Cursor answer file. Complete it with `./myelin env probe-finish RUN --cursor-answer FILE --out locations.json`, using the run ID it printed and the Cursor check instructions. Pass `--locations locations.json` to `serve` and `env` commands that change placements. Actions show a dry run before they write agent files; the [Safety model](#safety-model) explains the digest and backups.
+
+JEV is optional for session grouping. With `--no-judge` or no TypeSafe key, continuations, shared PR or issue references, shared non-default branches and the other [rule links](#sessions) still work. Ambiguous pairs remain pending; you can merge or split groups in the UI. A plain `./myelin sweep` automatically uses `TYPESAFE_API_KEY` if set, or a key in Hermes's `.env` if present, and sends ambiguous pairs to TypeSafe JEV. `--no-judge` prevents those calls even when a key exists. The limit is 500 attempts per sweep unless you set `--max-judgments`; [Privacy](#privacy) lists the data sent.
 
 ## Sessions
 
@@ -147,7 +152,7 @@ A profile is a named set of placements. `save` records what is active in a works
     ./myelin env profile save web /path/to/project --apply
     ./myelin env profile apply web /path/to/other-project --apply
     ./myelin env profile remove web /path/to/other-project --apply
-    ./myelin env profile list | show web
+    ./myelin env profile show web
 
 `myelin catalog export FILE` writes the skills and `RULES.md` sections active in Global as an `agent-inventory/2` file, with secrets masked, for a teammate's `catalog import`. To bring in a teammate's whole setup, use [`agent-inventory`](agent-inventory/README.md).
 
@@ -210,14 +215,11 @@ A Global Hermes skill is copied into `~/.agents/hermes-skills`, the folder Herme
 **Writes:** its database at `$XDG_DATA_HOME/myelin/myelin.db` (default `~/.local/share/myelin/`), backups and profiles next to it, and the agent files you apply actions to.
 
 **Sends:**
-- Only when you sweep without `--no-judge`: session cards (prompt excerpts, file names, branch) for uncertain pairs, sent to TypeSafe JEV. The key comes from `TYPESAFE_API_KEY` or Hermes's `.env`.
-- Only from `myelin env suggest`: the names and descriptions of untagged items, and the `--scope` brief if you pass one, sent to Claude Haiku through your local `claude` CLI. `--no-model` turns this off.
+- A plain `myelin sweep` sends uncertain session pairs to TypeSafe JEV when it finds `TYPESAFE_API_KEY` in the environment or Hermes's `.env`. Each card may include the scope, branch, title, PR or issue references, up to four prompt excerpts, up to ten written file paths, tool names and the last reply. Text is shortened, not scrubbed for secrets or private information. Use `--no-judge` to keep the sweep local regardless of available keys; no key also means no JEV calls.
+- `myelin env suggest` can send names and descriptions of untagged items, plus a `--scope` brief when supplied, to Claude Haiku through the local `claude` CLI. Use `--no-model` to skip this; then untagged items need tags in `$XDG_CONFIG_HOME/myelin/tags.tsv` before they can be suggested.
+- `myelin env probe-locations --apply` and `env loaded-skills --apply` ask the Claude and Codex CLIs which skills they load. The prompts contain probe skill names or a request to list skill names; the CLIs may send those prompts and their responses to their model providers.
 
-**Obsidian Vault connector (optional):** sessions that worked in a Vault following the [hoard](https://github.com/Duro-Labs/hoard) layout are grouped by subject folder, and sessions that wrote the same note are linked. The root comes from `--vault`, `MYELIN_VAULT`, or hoard's `HOARD_VAULT_ROOT`. It is off when none is set.
-
-## Upgrading from project-appraisal
-
-myelin was called project-appraisal. It still recognizes the old `<!-- appraisal:item … -->` rule markers and `# >>> project-appraisal` exclude blocks, and rewrites them with the new names the next time it writes that block. Move your data folder from `~/.local/share/project-appraisal/` to `~/.local/share/myelin/` and rename `appraisal.db` in it to `myelin.db`, move `~/.config/project-appraisal/tags.tsv` to `~/.config/myelin/tags.tsv`, and set `MYELIN_VAULT` instead of `APPRAISAL_VAULT`.
+**Obsidian Vault connector (optional):** a Vault root lets Myelin assign a subject to sessions that worked inside that Vault or wrote files there, and link sessions that wrote the same note. Repository grouping, catalog scanning and agent file management do not depend on it. Set `--vault PATH` or `MYELIN_VAULT` to use any Vault. For compatibility with [hoard](https://github.com/Duro-Labs/hoard), Myelin also reads `HOARD_VAULT_ROOT` or `$XDG_CONFIG_HOME/hoard/config.env` (default `~/.config/hoard/config.env`) when no Myelin Vault root is set. With none of these, Vault grouping is off.
 
 ## License
 
