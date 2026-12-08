@@ -61,7 +61,7 @@ func printUsage(st *store.Store, c *catalog.Catalog, o usageOptions, out io.Writ
 	}
 	byID := map[int64]api.UsageCounts{}
 	for _, it := range u.Items {
-		if wsID == 0 {
+		if wsID == 0 || o.Workspace == "global" {
 			byID[it.ItemID] = it.UsageCounts
 			continue
 		}

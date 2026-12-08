@@ -26,11 +26,17 @@ func TestCatalogUsageListsLeastUsedFirst(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	app := t.TempDir()
+	if _, err := c.PutWorkspace(catalog.Workspace{Path: app, Name: "app"}); err != nil {
+		t.Fatal(err)
+	}
 	now := time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC)
 	session := model.Session{ID: "claude:a", Provider: "claude", SourcePath: "/f", StartedAt: now.AddDate(0, 0, -1), EndedAt: now.AddDate(0, 0, -1),
 		Usage: []model.Usage{{Model: "m", Input: 10, Calls: 1}},
 		Loads: []model.Load{{Kind: model.LoadSkill, Name: "used", Chars: 40, Uses: 1}, {Kind: model.LoadSkill, Name: "idle", Chars: 400}}}
-	if err := st.ReplaceFile(store.FileRow{Path: "/f", Provider: "claude", ParserVersion: 2}, []model.Session{session}); err != nil {
+	inApp := session
+	inApp.ID, inApp.Cwd, inApp.Loads = "claude:b", app, []model.Load{{Kind: model.LoadSkill, Name: "idle", Chars: 400}}
+	if err := st.ReplaceFile(store.FileRow{Path: "/f", Provider: "claude", ParserVersion: 2}, []model.Session{session, inApp}); err != nil {
 		t.Fatal(err)
 	}
 	st.Close()
@@ -40,8 +46,15 @@ func TestCatalogUsageListsLeastUsedFirst(t *testing.T) {
 		t.Fatal(err)
 	}
 	idle, used := strings.Index(out.String(), "skill:idle"), strings.Index(out.String(), "skill:used")
-	if idle < 0 || used < idle || !strings.Contains(out.String(), "     1                  100     0  -           skill:idle") {
-		t.Fatalf("usage output:\n%s", out.String())
+	if idle < 0 || used < idle || !strings.Contains(out.String(), "     2                  200     0  -           skill:idle") {
+		t.Fatalf("Global must show item totals, like its session total:\n%s", out.String())
+	}
+	out.Reset()
+	if err := runCatalog([]string{"usage", "--workspace", app}, env); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "     1                  100     0  -           skill:idle") || strings.Contains(out.String(), "skill:used") {
+		t.Fatalf("a project shows only its own sessions:\n%s", out.String())
 	}
 	for _, args := range [][]string{{"usage", "--days", "-1"}, {"usage", "--workspace", "/nowhere"}} {
 		if err := runCatalog(args, env); err == nil {

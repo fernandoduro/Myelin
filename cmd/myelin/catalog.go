@@ -126,7 +126,7 @@ func runCatalog(args []string, env catalogEnv) error {
 	var usageWS *string
 	if sub == "usage" {
 		days = fs.Int("days", 30, "sessions of the last N days (0: all)")
-		usageWS = fs.String("workspace", "", "counts for this workspace (path, ID or global)")
+		usageWS = fs.String("workspace", "", "counts for this workspace (path, ID, or global for every session)")
 	}
 	if err := fs.Parse(args[1:]); err != nil {
 		return err
