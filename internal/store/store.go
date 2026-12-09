@@ -36,6 +36,9 @@ CREATE TABLE IF NOT EXISTS decisions (
   id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, a TEXT NOT NULL, b TEXT NOT NULL,
   name TEXT NOT NULL, created_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS excluded_sessions (id TEXT PRIMARY KEY);
+CREATE TABLE IF NOT EXISTS session_loads (
+  session_id TEXT NOT NULL, kind TEXT NOT NULL, name TEXT NOT NULL, chars INTEGER NOT NULL, uses INTEGER NOT NULL,
+  PRIMARY KEY (session_id, kind, name));
 `
 
 type Store struct{ db *sql.DB }
@@ -82,8 +85,13 @@ func (s *Store) ReplaceFile(f FileRow, sessions []model.Session) error {
 		return err
 	}
 	defer tx.Rollback()
-	if _, err := tx.Exec(`DELETE FROM usage WHERE session_id IN (SELECT id FROM sessions WHERE source_path=?)`, f.Path); err != nil {
-		return err
+	for _, q := range []string{
+		`DELETE FROM usage WHERE session_id IN (SELECT id FROM sessions WHERE source_path=?)`,
+		`DELETE FROM session_loads WHERE session_id IN (SELECT id FROM sessions WHERE source_path=?)`,
+	} {
+		if _, err := tx.Exec(q, f.Path); err != nil {
+			return err
+		}
 	}
 	if _, err := tx.Exec(`DELETE FROM sessions WHERE source_path=?`, f.Path); err != nil {
 		return err
@@ -104,8 +112,15 @@ func (s *Store) ReplaceFile(f FileRow, sessions []model.Session) error {
 			ss.ID, ss.Provider, f.Path, ss.StartedAt.Unix(), string(data)); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(`DELETE FROM usage WHERE session_id=?`, ss.ID); err != nil {
-			return err
+		for _, q := range []string{`DELETE FROM usage WHERE session_id=?`, `DELETE FROM session_loads WHERE session_id=?`} {
+			if _, err := tx.Exec(q, ss.ID); err != nil {
+				return err
+			}
+		}
+		for _, l := range ss.Loads {
+			if _, err := tx.Exec(`INSERT INTO session_loads VALUES (?,?,?,?,?)`, ss.ID, l.Kind, l.Name, l.Chars, l.Uses); err != nil {
+				return err
+			}
 		}
 		for _, u := range ss.Usage {
 			if _, err := tx.Exec(`INSERT OR REPLACE INTO usage VALUES (?,?,?,?,?,?,?,?,?)`,
@@ -148,7 +163,7 @@ func (s *Store) RemoveSessions(ids []string, removedSource string) error {
 		if _, err := tx.Exec(`INSERT OR IGNORE INTO excluded_sessions(id) VALUES (?)`, id); err != nil {
 			return err
 		}
-		for _, q := range []string{`DELETE FROM usage WHERE session_id=?`, `DELETE FROM sessions WHERE id=?`} {
+		for _, q := range []string{`DELETE FROM usage WHERE session_id=?`, `DELETE FROM session_loads WHERE session_id=?`, `DELETE FROM sessions WHERE id=?`} {
 			if _, err := tx.Exec(q, id); err != nil {
 				return err
 			}
@@ -204,6 +219,25 @@ func (s *Store) Sessions() ([]model.Session, error) {
 		}
 		ss.Usage = usage[ss.ID]
 		out = append(out, ss)
+	}
+	return out, rows.Err()
+}
+
+// Loads returns each session's loads, by session ID.
+func (s *Store) Loads() (map[string][]model.Load, error) {
+	rows, err := s.db.Query(`SELECT session_id, kind, name, chars, uses FROM session_loads ORDER BY session_id, kind, name`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string][]model.Load{}
+	for rows.Next() {
+		var id string
+		var l model.Load
+		if err := rows.Scan(&id, &l.Kind, &l.Name, &l.Chars, &l.Uses); err != nil {
+			return nil, err
+		}
+		out[id] = append(out[id], l)
 	}
 	return out, rows.Err()
 }

@@ -8,13 +8,13 @@ You probably run very different projects side by side: a Flutter app, its Go bac
 - **Catalog** every skill, rule, memory, hook and plugin, with its versions and where each came from.
 - **Control** it: turn an item on globally or for one project, keep a global item out of a project, or park it in the catalog, inactive, until you need it again.
 
-It also shows how many tokens each piece of work spent (Claude Code, Codex and Hermes sessions), and it can scan a teammate's machine so you can bring their skills into your catalog.
+It also shows how many tokens each piece of work spent (Claude Code, Codex and Hermes sessions), what each skill and rule costs to carry and how often it is used, and it can scan a teammate's machine so you can bring their skills into your catalog.
 
 Myelin is the coating on nerve fibres that makes signals travel faster and cost less. The brain lays it down along the paths it actually uses; this tool does the same for your agents.
 
 ![A project in the Environment view: the Flutter, Laravel and WordPress skills are excluded from the Go API](docs/images/environment-project.png)
 
-Everything runs locally. The web UI binds to loopback only.
+The database and web UI run on your machine; the UI binds to loopback by default. Catalog scanning and rule-based session grouping need no model or API key. Optional judging, suggestions and location probes can call model providers. See [Privacy](#privacy).
 
 ## What it looks like
 
@@ -47,22 +47,27 @@ myelin edits the files your agents load, so it is built to be safe to point at a
 - Nothing is written until the per-machine location table (`internal/locations/locations.json`) has been confirmed with `myelin env probe-locations`.
 - Scanning and browsing the catalog never change agent files.
 
-## Build
+## Build and first run
 
-Requires Go 1.26+. Node is only needed to rebuild the web UI, because the built assets are committed.
+Install Go 1.26.2 or newer. Node is needed only to rebuild the web UI; the built assets are committed. Myelin reads the local configuration of whichever supported agents you use, so you do not need to install all four. No TypeSafe account or API key is needed for the steps below.
 
     go build -o myelin ./cmd/myelin    # uses the committed web assets; no scanner downloads
     make build                          # rebuilds the web UI (Node), the scanner downloads, then the binary
     make test                           # Go tests for both modules, then the UI tests
 
-## Quick start
+From the repository root, build the binary, then run:
 
-    ./myelin sweep --no-judge      # read every session; rules-only linking, no network
-    ./myelin status                # token totals per group
-    ./myelin catalog scan          # put this machine's skills, rules, memories, hooks and plugins in the catalog
-    ./myelin serve                 # http://127.0.0.1:7790
+    ./myelin sweep --no-judge                  # read Claude Code, Codex and Hermes sessions; link by rules only
+    ./myelin catalog scan                      # catalog this machine's agent files
+    ./myelin catalog scan --workspace /path/to/project  # include a project with no recorded session
+    ./myelin status                            # inspect session and grouping counts
+    ./myelin serve                             # open http://127.0.0.1:7790
 
-`myelin sweep` without `--no-judge` asks a model to judge the session pairs the rules cannot settle (TypeSafe JEV, with `--max-judgments` as the budget, default 500). See [Privacy](#privacy) for what that sends.
+`catalog scan` does not call JEV. It scans global agent files and discovers project folders from stored sessions and Cursor workspaces. Use `--workspace DIR` for a specific project or `--scan DIR` to find git projects under a directory. You can scan without sweeping first, but then project discovery relies on Cursor workspaces and those explicit paths. The scan builds the catalog in Myelin's local database; it does not place items into agent configuration.
+
+The UI lets you inspect sessions, catalog items and workspaces after these steps. To activate a catalog item, first confirm where agents load skills with `./myelin env probe-locations --apply`. The current probe requires working Claude and Codex CLIs, calls their models, and asks for a Cursor answer file. Complete it with `./myelin env probe-finish RUN --cursor-answer FILE --out locations.json`, using the run ID it printed and the Cursor check instructions. Pass `--locations locations.json` to `serve` and `env` commands that change placements. Actions show a dry run before they write agent files; the [Safety model](#safety-model) explains the digest and backups.
+
+JEV is optional for session grouping. With `--no-judge` or no TypeSafe key, continuations, shared PR or issue references, shared non-default branches and the other [rule links](#sessions) still work. Ambiguous pairs remain pending; you can merge or split groups in the UI. A plain `./myelin sweep` automatically uses `TYPESAFE_API_KEY` if set, or a key in Hermes's `.env` if present, and sends ambiguous pairs to TypeSafe JEV. `--no-judge` prevents those calls even when a key exists. The limit is 500 attempts per sweep unless you set `--max-judgments`; [Privacy](#privacy) lists the data sent.
 
 ## Sessions
 
@@ -86,6 +91,20 @@ The downloads are built by `make build` and embedded in the binary, about 15 MB 
 The **Environment** view lists the skills, rules, memories, hooks and plugins found in each workspace and in the catalog. It shows which files are already in the catalog, which are built into a tool, and why a file was not ingested. A catalog item can have several versions, from this machine or from imported inventories, with their origins and file diffs.
 
 From the same view you activate items globally or per project, see drift between the catalog and the files on disk, take a workspace over, and restore backups. Workspaces and catalog items sort by recent session activity, or by name.
+
+## What each item costs
+
+The Environment and Catalog views tie token usage to workspaces and to the skills and rules sessions carried. Hover any underlined label for what it counts.
+
+- **Per workspace:** the tokens of the sessions that ran in it. Global counts every session.
+- **Carried, and context tokens:** the sessions whose context held the item (a skill's entry in the skill list, or a rule's whole text), and an estimate of what holding it cost: its size in characters ÷ 4, times each of those sessions' model requests. Most of it is cache reads, which cost less than fresh input. It is an estimate, not a bill.
+- **Used:** the sessions that used a skill, through Claude Code (its Skill tool or a typed `/name`) or by Codex reading its `SKILL.md`. The tokens next to it are those sessions' totals, spent on the whole task, not on the skill. Rules have no use event.
+
+**Most context, least used** puts first the items that are used least and cost the most to carry: the ones to exclude from a project or deactivate first. **Token window** switches between the last 30 days and all time.
+
+    ./myelin catalog usage [--days 30] [--workspace PATH] [--kind skill]
+
+These numbers come from Claude Code (its `skill_listing` and `instructions` records and `Skill` calls) and Codex (its `world_state` record and `SKILL.md` reads). Hermes and Cursor sessions are not read for them yet. Claude Code strips HTML comments before loading a file, so the rule blocks inside a project's `CLAUDE.md` cannot be told apart; a rule file myelin placed on its own is matched by its path. Codex records its `AGENTS.md` text without a path: marked blocks count by key and an `AGENTS.md` generated by rules-build counts by `RULES.md` section, but other Codex `AGENTS.md` text is not tied to a rule. Older transcripts without a skill list count only skill uses. A session whose transcript was deleted before myelin re-read it keeps its tokens but has no record of what it carried or used, so under All time an item used only in such sessions can show as unused.
 
 ## Command line
 
@@ -133,7 +152,7 @@ A profile is a named set of placements. `save` records what is active in a works
     ./myelin env profile save web /path/to/project --apply
     ./myelin env profile apply web /path/to/other-project --apply
     ./myelin env profile remove web /path/to/other-project --apply
-    ./myelin env profile list | show web
+    ./myelin env profile show web
 
 `myelin catalog export FILE` writes the skills and `RULES.md` sections active in Global as an `agent-inventory/2` file, with secrets masked, for a teammate's `catalog import`. To bring in a teammate's whole setup, use [`agent-inventory`](agent-inventory/README.md).
 
@@ -196,14 +215,11 @@ A Global Hermes skill is copied into `~/.agents/hermes-skills`, the folder Herme
 **Writes:** its database at `$XDG_DATA_HOME/myelin/myelin.db` (default `~/.local/share/myelin/`), backups and profiles next to it, and the agent files you apply actions to.
 
 **Sends:**
-- Only when you sweep without `--no-judge`: session cards (prompt excerpts, file names, branch) for uncertain pairs, sent to TypeSafe JEV. The key comes from `TYPESAFE_API_KEY` or Hermes's `.env`.
-- Only from `myelin env suggest`: the names and descriptions of untagged items, and the `--scope` brief if you pass one, sent to Claude Haiku through your local `claude` CLI. `--no-model` turns this off.
+- A plain `myelin sweep` sends uncertain session pairs to TypeSafe JEV when it finds `TYPESAFE_API_KEY` in the environment or Hermes's `.env`. Each card may include the scope, branch, title, PR or issue references, up to four prompt excerpts, up to ten written file paths, tool names and the last reply. Text is shortened, not scrubbed for secrets or private information. Use `--no-judge` to keep the sweep local regardless of available keys; no key also means no JEV calls.
+- `myelin env suggest` can send names and descriptions of untagged items, plus a `--scope` brief when supplied, to Claude Haiku through the local `claude` CLI. Use `--no-model` to skip this; then untagged items need tags in `$XDG_CONFIG_HOME/myelin/tags.tsv` before they can be suggested.
+- `myelin env probe-locations --apply` and `env loaded-skills --apply` ask the Claude and Codex CLIs which skills they load. The prompts contain probe skill names or a request to list skill names; the CLIs may send those prompts and their responses to their model providers.
 
-**Obsidian Vault connector (optional):** sessions that worked in a Vault following the [hoard](https://github.com/Duro-Labs/hoard) layout are grouped by subject folder, and sessions that wrote the same note are linked. The root comes from `--vault`, `MYELIN_VAULT`, or hoard's `HOARD_VAULT_ROOT`. It is off when none is set.
-
-## Upgrading from project-appraisal
-
-myelin was called project-appraisal. It still recognizes the old `<!-- appraisal:item … -->` rule markers and `# >>> project-appraisal` exclude blocks, and rewrites them with the new names the next time it writes that block. Move your data folder from `~/.local/share/project-appraisal/` to `~/.local/share/myelin/` and rename `appraisal.db` in it to `myelin.db`, move `~/.config/project-appraisal/tags.tsv` to `~/.config/myelin/tags.tsv`, and set `MYELIN_VAULT` instead of `APPRAISAL_VAULT`.
+**Obsidian Vault connector (optional):** a Vault root lets Myelin assign a subject to sessions that worked inside that Vault or wrote files there, and link sessions that wrote the same note. Repository grouping, catalog scanning and agent file management do not depend on it. Set `--vault PATH` or `MYELIN_VAULT` to use any Vault. For compatibility with [hoard](https://github.com/Duro-Labs/hoard), Myelin also reads `HOARD_VAULT_ROOT` or `$XDG_CONFIG_HOME/hoard/config.env` (default `~/.config/hoard/config.env`) when no Myelin Vault root is set. With none of these, Vault grouping is off.
 
 ## License
 

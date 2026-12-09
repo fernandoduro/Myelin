@@ -39,6 +39,56 @@ type Session struct {
 	HeadParentUUID string
 	LeafUUIDs      []string
 	Usage          []Usage `json:"-"`
+	Loads          []Load  `json:"-"`
+}
+
+// Load is a skill or rule a session was given in its context, or used.
+// Name is a skill name, an item marker key, or a file path.
+type Load struct {
+	Kind  string
+	Name  string
+	Chars int
+	Uses  int
+}
+
+const (
+	LoadSkill = "skill"
+	LoadRule  = "rule"
+)
+
+// Offer records that the session's context carried the item, chars long.
+func (s *Session) Offer(kind, name string, chars int) {
+	if l := s.load(kind, name); l != nil {
+		l.Chars = max(l.Chars, chars)
+	}
+}
+
+func (s *Session) Use(kind, name string) {
+	if l := s.load(kind, name); l != nil {
+		l.Uses++
+	}
+}
+
+func (s *Session) load(kind, name string) *Load {
+	if name == "" {
+		return nil
+	}
+	for i := range s.Loads {
+		if s.Loads[i].Kind == kind && s.Loads[i].Name == name {
+			return &s.Loads[i]
+		}
+	}
+	s.Loads = append(s.Loads, Load{Kind: kind, Name: name})
+	return &s.Loads[len(s.Loads)-1]
+}
+
+// Requests is the number of model requests the session made, at least 1.
+func (s Session) Requests() int64 {
+	var n int64
+	for _, u := range s.Usage {
+		n += u.Calls
+	}
+	return max(n, 1)
 }
 
 const MaxPrompts = 12

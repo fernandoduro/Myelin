@@ -330,3 +330,35 @@ export interface ScanResult {
   NewVersions: number /* int */;
   Skipped: { [key: string]: number /* int */};
 }
+/**
+ * LoadUsage ties session tokens to workspaces and catalog items over a window starting at Since (zero: all time).
+ */
+export interface LoadUsage {
+  Since: string;
+  Workspaces: WorkspaceUsage[];
+  Items: ItemUsage[];
+}
+export interface WorkspaceUsage {
+  WorkspaceID: number /* int64 */;
+  Sessions: number /* int */;
+  Tokens: number /* int64 */;
+}
+export interface ItemUsage extends UsageCounts {
+  ItemID: number /* int64 */;
+  ByWorkspace: ItemWorkspaceUsage[];
+}
+export interface ItemWorkspaceUsage extends UsageCounts {
+  WorkspaceID: number /* int64 */;
+}
+/**
+ * UsageCounts: ContextTokens estimates what carrying the item cost (its size in characters / 4, times each
+ * session's requests). UsedTokens totals the sessions that used it; it is not caused by the item.
+ */
+export interface UsageCounts {
+  ListedSessions: number /* int */;
+  ContextTokens: number /* int64 */;
+  UsedSessions: number /* int */;
+  Uses: number /* int */;
+  UsedTokens: number /* int64 */;
+  LastUsed: string;
+}

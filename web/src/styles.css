@@ -80,3 +80,16 @@ pre{white-space:pre-wrap;background:var(--sel);padding:10px;border-radius:4px}
 .suggest-group small{flex-basis:100%;margin-left:22px;color:var(--muted)}
 .catalog-layout{display:grid;grid-template-columns:minmax(280px,34%) minmax(0,1fr);min-height:calc(100vh - 54px)}
 @media(max-width:700px){.catalog-layout{grid-template-columns:1fr}.catalog-layout .environment-items{border-right:0}}
+
+.tip-target { border-bottom: 1px dotted currentColor; cursor: help; }
+.tip-text { position: fixed; z-index: 50; padding: 0.5rem 0.65rem; border-radius: 6px; background: var(--fg); color: var(--bg); font-size: 0.8rem; font-weight: normal; line-height: 1.4; text-align: left; pointer-events: none; box-shadow: 0 2px 8px rgb(0 0 0 / 0.2); }
+.workspace-tokens, .usage-badge { display: block; font-size: 0.8rem; color: var(--muted); }
+.workspace-spend { margin: 0.25rem 0; }
+.usage-controls { display: flex; gap: 1rem; flex-wrap: wrap; align-items: end; }
+.usage-section { margin: 0.75rem 0 1rem; }
+.usage-totals { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 1rem; margin: 0.5rem 0; }
+.usage-totals dt { color: var(--muted); }
+.usage-totals dd { margin: 0; }
+.usage-table { border-collapse: collapse; margin-top: 0.5rem; }
+.usage-table th, .usage-table td { padding: 0.25rem 0.75rem 0.25rem 0; text-align: left; }
+.usage-table td:not(:first-child), .usage-table th:not(:first-child) { text-align: right; }
