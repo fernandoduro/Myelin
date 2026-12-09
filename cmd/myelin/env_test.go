@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -250,5 +251,45 @@ func TestEnvUpdateRulesCommand(t *testing.T) {
 	}
 	if out.String() != "nothing follows a newer edit location\n" {
 		t.Fatalf("output: %q", out.String())
+	}
+}
+
+func TestEnvLoadedSkillsTakesProbeModelsFromEnvAndFlags(t *testing.T) {
+	home := t.TempDir()
+	data := filepath.Join(t.TempDir(), "data")
+	homes := locations.Homes{Claude: filepath.Join(home, ".claude"), Codex: filepath.Join(home, ".codex"), Cursor: filepath.Join(home, ".cursor"), Agents: filepath.Join(home, ".agents")}
+	var out bytes.Buffer
+	cat := catalogEnv{Home: home, DataDir: data, Host: "h", CodexHome: homes.Codex, Out: &out,
+		Scan: scan.Config{ClaudeHome: homes.Claude, CodexHome: homes.Codex, CursorHome: homes.Cursor, SharedHome: homes.Agents}}
+	if err := runCatalog([]string{"scan", "--no-sessions", "--no-set-repos"}, cat); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("MYELIN_CLAUDE_PROBE_MODEL", "sonnet")
+	t.Setenv("MYELIN_CODEX_PROBE_MODEL", "gpt-from-env")
+	var calls [][]string
+	env := envEnv{Home: home, DataDir: data, Host: "h", Homes: homes, Out: &out, Exec: func(_ string, argv []string) ([]byte, error) {
+		calls = append(calls, argv)
+		if slices.Contains(argv, "gpt-from-flag") {
+			return []byte("ERROR: The 'gpt-from-flag' model is not supported when using Codex with a ChatGPT account.\n"), fmt.Errorf("exit status 1")
+		}
+		return []byte("a-skill\n"), nil
+	}}
+	out.Reset()
+	if err := runEnv([]string{"loaded-skills", "--apply"}, env); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(calls[0], "sonnet") || !slices.Contains(calls[1], "gpt-from-env") {
+		t.Fatalf("env vars ignored: %q", calls)
+	}
+	calls = nil
+	out.Reset()
+	if err := runEnv([]string{"loaded-skills", "--apply", "--claude-model", "opus", "--codex-model", "gpt-from-flag"}, env); err != nil {
+		t.Fatal(err)
+	}
+	if len(calls) != 3 || !slices.Contains(calls[0], "opus") || !slices.Contains(calls[1], "gpt-from-flag") || slices.Contains(calls[2], "--model") {
+		t.Fatalf("flags ignored or no fallback: %q", calls)
+	}
+	if !strings.Contains(out.String(), "model gpt-from-flag is unavailable") {
+		t.Fatalf("fallback not reported:\n%s", out.String())
 	}
 }

@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -87,5 +88,12 @@ func TestEnvSuggestTagsMatchesAndPlaces(t *testing.T) {
 	}
 	if !strings.Contains(out.String(), "Everything suggested is already placed") || !strings.Contains(out.String(), "[placed] about shared-skill") {
 		t.Fatalf("second run:\n%s", out.String())
+	}
+}
+
+func TestAskHaikuPinsModelAndEffort(t *testing.T) {
+	want := []string{"claude", "-p", "--model", "claude-haiku-5-5", "--effort", "low"}
+	if !slices.Equal(askArgs, want) {
+		t.Fatalf("askArgs = %q, want %q", askArgs, want)
 	}
 }
