@@ -39,6 +39,8 @@ main{min-height:calc(100vh - 54px)}
 .workspace-list,.environment-items{border-right:1px solid var(--line)}
 .workspace-list{display:flex;flex-direction:column;gap:4px}
 .workspace-list button{border:0;text-align:left;background:transparent;padding:8px}
+.empty-workspaces-rows{display:flex;flex-direction:column;gap:4px}
+.empty-workspaces summary{cursor:pointer;padding:8px;color:var(--muted)}
 .workspace-list button[aria-current="page"],.item-list button[aria-current="true"]{background:var(--sel)}
 .catalog-filters{display:flex;gap:8px;flex-wrap:wrap}
 .catalog-filters label,.compare label{display:grid;gap:4px}

@@ -13,8 +13,8 @@ test('sessions, workspaces and catalog items switch between recent and legacy or
     const rows = await (await route.fetch()).json();
     const base = rows.find((row: { Global: boolean }) => !row.Global);
     await route.fulfill({ json: [rows.find((row: { Global: boolean }) => row.Global),
-      { ...base, ID: 9001, Key: 'alpha', Name: 'alpha', LastSessionAt: '2026-01-01T00:00:00Z' },
-      { ...base, ID: 9002, Key: 'zulu', Name: 'zulu', LastSessionAt: '2026-04-01T00:00:00Z' }] });
+      { ...base, ID: 9001, Key: 'alpha', Name: 'alpha', Counts: { skill: 1 }, LastSessionAt: '2026-01-01T00:00:00Z' },
+      { ...base, ID: 9002, Key: 'zulu', Name: 'zulu', Counts: { skill: 1 }, LastSessionAt: '2026-04-01T00:00:00Z' }] });
   });
   await page.route('**/api/catalog/items?*', async route => {
     const rows = await (await route.fetch()).json();
