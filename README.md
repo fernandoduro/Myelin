@@ -117,6 +117,7 @@ Everything the Environment view does is also a command. Items are named by catal
     ./myelin env status global                          # every item in a workspace and its state
     ./myelin env imports /path/to/project               # only what is placed there
     ./myelin env activate skill:NAME /path/to/project   # add to a project (or `global`); --tools Claude,Codex
+    ./myelin env activate skill:NAME global --drop-tools Cursor   # stop projecting it for one tool
     ./myelin env deactivate skill:NAME global
     ./myelin env blank /path/to/project                 # exclude every Global item that has a per-project switch
     ./myelin env blank /path/to/project --undo
@@ -124,6 +125,8 @@ Everything the Environment view does is also a command. Items are named by catal
     ./myelin env update-sources                         # pull edits from edit locations
     ./myelin env backups
     ./myelin env restore RUN --apply
+
+`--tools` adds tools to an item's existing placement and never removes one; a new placement gets exactly the tools named. `--drop-tools` is the only way to remove a tool, and its dry run lists every copy it would delete.
 
 `blank` reports each item it keeps because its tool has no per-project switch (Codex skills, Cursor). MCP servers, agents and Codex features are not catalog items and are not switched off.
 

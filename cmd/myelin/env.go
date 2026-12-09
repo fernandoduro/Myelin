@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -100,7 +101,8 @@ func runEnv(args []string, env envEnv) error {
 	table := fs.String("locations", "", "location table file")
 	apply := fs.Bool("apply", false, "apply the change (default is a dry run)")
 	kind := fs.String("kind", "skill", "take-over: skill, hook, plugin, memory or rule")
-	tools := fs.String("tools", "", "activate, exclude: comma-separated tools (default: the item's tools, or for exclude the Global placement's)")
+	tools := fs.String("tools", "", "activate: comma-separated tools to add to the placement (a new placement gets exactly these; default: the placement's tools, else the item's); exclude: comma-separated tools (default: the Global placement's)")
+	dropTools := fs.String("drop-tools", "", "activate: comma-separated tools to remove from the placement; the dry run lists every copy removed")
 	undo := fs.Bool("undo", false, "blank: lift the exclusions instead")
 	stack := fs.String("stack", "", "suggest: extra comma-separated facts, such as laravel,github")
 	scopeFile := fs.String("scope", "", "suggest: a written brief to read more facts from (asks a model)")
@@ -186,12 +188,22 @@ func runEnv(args []string, env envEnv) error {
 			if err != nil {
 				return err
 			}
-			req.Action, req.Tools = api.ActionAddToProject, info.Tools
+			var current []string
+			if p, err := e.Catalog.Placement(item, id); err == nil {
+				current = p.Tools
+			} else if !errors.Is(err, catalog.ErrNotFound) {
+				return err
+			}
+			drop := splitTools(*dropTools)
+			if req.Tools, err = activateTools(info.Tools, current, splitTools(*tools), drop); err != nil {
+				return err
+			}
+			if len(drop) > 0 {
+				fmt.Fprintf(w, "tools: %s (drops %s; each removed copy is listed below)\n", strings.Join(req.Tools, ","), strings.Join(drop, ","))
+			}
+			req.Action = api.ActionAddToProject
 			if ws.Global {
 				req.Action, req.WorkspaceID = api.ActionMakeGlobal, 0
-			}
-			if *tools != "" {
-				req.Tools = strings.Split(*tools, ",")
 			}
 		}
 		return doAction(e, req, w)
@@ -496,4 +508,35 @@ func printResult(w io.Writer, res api.ActionResult) {
 	if res.DryRun && res.Refused == "" && res.Digest != "" {
 		fmt.Fprintf(w, "digest %s\n", res.Digest)
 	}
+}
+
+func splitTools(list string) []string {
+	if list == "" {
+		return nil
+	}
+	return strings.Split(list, ",")
+}
+
+// activateTools adds to the placement's current tools; only drop removes one.
+func activateTools(itemTools, current, add, drop []string) ([]string, error) {
+	base := current
+	if len(base) == 0 && len(add) == 0 {
+		base = itemTools
+	}
+	out := append([]string{}, base...)
+	for _, t := range add {
+		if !slices.Contains(out, t) {
+			out = append(out, t)
+		}
+	}
+	for _, t := range drop {
+		if !slices.Contains(out, t) {
+			return nil, fmt.Errorf("--drop-tools %s: the placement does not reach %s (it has %s)", t, t, strings.Join(out, ","))
+		}
+		out = slices.DeleteFunc(out, func(s string) bool { return s == t })
+	}
+	if len(out) == 0 {
+		return nil, fmt.Errorf("--drop-tools leaves no tools; use deactivate to remove the item")
+	}
+	return out, nil
 }
