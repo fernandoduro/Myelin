@@ -2,6 +2,7 @@ import { createContext, useContext } from 'react';
 import type { ActionRequest, ActionResult, BackupRun, CatalogItem, Decision, DeleteSession, Diff, Groups, InventoryTarget, ItemDetail, LoadUsage, ScanRequest, ScanResult, SessionDetail, Source, Suggestions, Workspace, WorkspaceItem } from './types';
 
 export type CatalogQuery = { kind: string; tool: string; origin: number };
+export type UsageFilter = { model: string; effort: string };
 
 export interface ApiClient {
   groups(): Promise<Groups>;
@@ -21,7 +22,7 @@ export interface ApiClient {
   inventoryTargets(): Promise<InventoryTarget[]>;
   scanMachine(req: ScanRequest): Promise<ScanResult[]>;
   importInventory(file: File): Promise<ScanResult>;
-  usage(days: number): Promise<LoadUsage>;
+  usage(days: number, filter?: UsageFilter): Promise<LoadUsage>;
 }
 
 async function read<T>(url: string, init?: RequestInit): Promise<T> {
@@ -82,7 +83,7 @@ export const http: ApiClient = {
     headers: { 'Content-Type': 'application/json' },
     body: file,
   }),
-  usage: (days) => read<LoadUsage>(`/api/usage?days=${days}`),
+  usage: (days, filter) => read<LoadUsage>(`/api/usage?${new URLSearchParams({ days: String(days), ...(filter?.model && { model: filter.model }), ...(filter?.effort && { effort: filter.effort }) })}`),
 };
 
 export const ApiContext = createContext<ApiClient>(http);

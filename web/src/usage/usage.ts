@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import type { LoadUsage, UsageCounts } from '../api/types';
-import { useApi } from '../api/client';
+import type { LoadUsage, ModelEffort, UsageCounts } from '../api/types';
+import { useApi, type UsageFilter } from '../api/client';
 import { fmtTokens } from '../format';
 
 export const tips = {
@@ -11,20 +11,28 @@ export const tips = {
   usedTokens: 'Total tokens of the sessions that used it. Those sessions spent them on the whole task, not on this skill.',
   unused: 'Carried in these sessions and never used. A candidate to exclude here or deactivate. Sessions whose transcript was deleted before myelin read it are not counted.',
   window: 'Which sessions the token numbers count, by when they last ran.',
+  model: 'Count only requests that ran on this model. Sessions with no such request drop out.',
+  effort: 'Count only requests that ran at this effort, as the transcript recorded it. unknown: the transcript recorded none.',
   sort: 'Most context, least used puts first what costs the most to carry and is used the least: the items to cut first.',
 };
 
 export type UsageWindow = 30 | 0;
 
-export function useUsage(days: UsageWindow, reloads = 0): { usage: LoadUsage | null; error: string } {
+export const noFilter: UsageFilter = { model: '', effort: '' };
+
+export const pairLabel = (p: Pick<ModelEffort, 'Model' | 'Effort'>) => `${p.Model} · ${p.Effort}`;
+
+export const pairMatches = (p: ModelEffort, f: UsageFilter) => (!f.model || p.Model === f.model) && (!f.effort || p.Effort === f.effort);
+
+export function useUsage(days: UsageWindow, reloads = 0, filter: UsageFilter = noFilter): { usage: LoadUsage | null; error: string } {
   const api = useApi();
   const [usage, setUsage] = useState<LoadUsage | null>(null);
   const [error, setError] = useState('');
   useEffect(() => {
     let live = true;
-    void api.usage(days).then(u => { if (live) { setUsage(u); setError(''); } }).catch(e => { if (live) { setUsage(null); setError(String(e)); } });
+    void api.usage(days, filter).then(u => { if (live) { setUsage(u); setError(''); } }).catch(e => { if (live) { setUsage(null); setError(String(e)); } });
     return () => { live = false; };
-  }, [api, days, reloads]);
+  }, [api, days, reloads, filter.model, filter.effort]);
   return { usage, error };
 }
 

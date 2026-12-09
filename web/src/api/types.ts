@@ -15,6 +15,16 @@ export interface Session {
   Tokens: number /* int64 */;
   Child: boolean;
   CanDeleteTranscript: boolean;
+  Pairs: ModelEffort[];
+}
+/**
+ * ModelEffort totals requests that ran on one model at one effort; Effort is "unknown" when none was recorded.
+ */
+export interface ModelEffort {
+  Model: string;
+  Effort: string;
+  Calls: number /* int64 */;
+  Tokens: number /* int64 */;
 }
 export interface DeleteSession {
   ID: string;
@@ -30,6 +40,7 @@ export interface Totals {
   Total: number /* int64 */;
   ByModel: { [key: string]: number /* int64 */};
   ByProvider: { [key: string]: number /* int64 */};
+  ByModelEffort: ModelEffort[];
 }
 export interface Group {
   ID: string;
@@ -51,6 +62,7 @@ export interface Groups {
 }
 export interface Usage {
   Model: string;
+  Effort: string;
   BillingProvider: string;
   Input: number /* int64 */;
   Output: number /* int64 */;
@@ -337,6 +349,14 @@ export interface LoadUsage {
   Since: string;
   Workspaces: WorkspaceUsage[];
   Items: ItemUsage[];
+  /**
+   * Models and Efforts list every value in the window, most requests first, whatever the filter.
+   */
+  Models: string[];
+  /**
+   * Models and Efforts list every value in the window, most requests first, whatever the filter.
+   */
+  Efforts: string[];
 }
 export interface WorkspaceUsage {
   WorkspaceID: number /* int64 */;

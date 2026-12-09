@@ -42,3 +42,15 @@ test('search matches name, description and key, case-insensitively', async () =>
   expect(screen.getByRole('button', { name: /Behavior/ })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /guard\.sh/ })).toBeNull();
 });
+
+test('model and effort selects narrow the usage counts to matching requests', async () => {
+  const usage = vi.fn(() => Promise.resolve({ Since: '', Workspaces: [], Items: [], Models: ['claude-opus-5-5', 'claude-sonnet-5-5'], Efforts: ['medium', 'low', 'unknown'] }));
+  const api = { ...stubApi, usage, catalogItems: () => Promise.resolve(rows), sources: () => Promise.resolve([]), workspaces: () => Promise.resolve([]) };
+  render(<ApiContext.Provider value={api}><CatalogView /></ApiContext.Provider>);
+  const model = screen.getByRole('combobox', { name: 'Model' });
+  expect(await within(model).findByRole('option', { name: 'claude-sonnet-5-5' })).toBeInTheDocument();
+  await userEvent.selectOptions(model, 'claude-sonnet-5-5');
+  await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Effort' }), 'low');
+  expect(usage).toHaveBeenLastCalledWith(30, { model: 'claude-sonnet-5-5', effort: 'low' });
+  expect(within(screen.getByRole('combobox', { name: 'Effort' })).getByRole('option', { name: 'unknown' })).toBeInTheDocument();
+});
