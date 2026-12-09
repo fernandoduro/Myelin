@@ -22,7 +22,8 @@ func (s *Server) loadUsage(w http.ResponseWriter, r *http.Request) {
 			since = s.now().AddDate(0, 0, -days)
 		}
 	}
-	out, err := usage.Load(s.Store, s.Catalog, since)
+	q := r.URL.Query()
+	out, err := usage.Load(s.Store, s.Catalog, since, usage.Filter{Model: q.Get("model"), Effort: q.Get("effort")})
 	if err != nil {
 		catalogError(w, err)
 		return

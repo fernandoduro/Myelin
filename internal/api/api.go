@@ -7,6 +7,13 @@ type Session struct {
 	Start                                       time.Time
 	Tokens                                      int64
 	Child, CanDeleteTranscript                  bool
+	Pairs                                       []ModelEffort
+}
+
+// ModelEffort totals requests that ran on one model at one effort; Effort is "unknown" when none was recorded.
+type ModelEffort struct {
+	Model, Effort string
+	Calls, Tokens int64
 }
 
 type DeleteSession struct {
@@ -17,6 +24,7 @@ type DeleteSession struct {
 type Totals struct {
 	Input, Output, CacheRead, CacheWrite, Reasoning, Calls, Total int64
 	ByModel, ByProvider                                           map[string]int64
+	ByModelEffort                                                 []ModelEffort
 }
 
 type Group struct {
@@ -34,7 +42,7 @@ type Groups struct {
 }
 
 type Usage struct {
-	Model, BillingProvider                                 string
+	Model, Effort, BillingProvider                         string
 	Input, Output, CacheRead, CacheWrite, Reasoning, Calls int64
 }
 
@@ -257,6 +265,8 @@ type LoadUsage struct {
 	Since      time.Time
 	Workspaces []WorkspaceUsage
 	Items      []ItemUsage
+	// Models and Efforts list every value in the window, most requests first, whatever the filter.
+	Models, Efforts []string
 }
 
 type WorkspaceUsage struct {

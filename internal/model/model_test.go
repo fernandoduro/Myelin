@@ -76,3 +76,21 @@ func TestValidDecision(t *testing.T) {
 		}
 	}
 }
+
+func TestPairsMergeProvidersAndNameUnknownEffort(t *testing.T) {
+	got := Pairs([]Usage{
+		{Model: "opus", Effort: "high", BillingProvider: "a", Input: 5, Calls: 1},
+		{Model: "sonnet", Effort: "low", Input: 1, Calls: 3},
+		{Model: "opus", Effort: "high", BillingProvider: "b", Input: 5, Calls: 1},
+		{Model: "opus", Input: 7, Calls: 1},
+	})
+	want := []Pair{{"sonnet", "low", 3, 1}, {"opus", "high", 2, 10}, {"opus", EffortUnknown, 1, 7}}
+	if len(got) != len(want) {
+		t.Fatalf("pairs = %+v", got)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("pair %d = %+v, want %+v", i, got[i], want[i])
+		}
+	}
+}

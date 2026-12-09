@@ -1,14 +1,31 @@
+import type { UsageFilter } from '../api/client';
 import type { Decision, Group, Session } from '../api/types';
 import { fmtTokens } from '../format';
+import { noFilter, pairMatches } from '../usage/usage';
 
 export const label = (g: Group) => g.Name || g.Suggested || g.ID;
 const has = (q: string, ...fields: string[]) => fields.some(f => f.toLowerCase().includes(q));
 export const sessionHit = (s: Session, q: string) => Boolean(q) && has(q, s.Title, s.Cwd, s.Scope, s.Provider, s.ID);
 export const groupHit = (g: Group, q: string) => !q || has(q, label(g), g.Scope) || g.Sessions.some(s => sessionHit(s, q));
 
+const filtering = (f: UsageFilter) => Boolean(f.model || f.effort);
+export const pairHit = (s: Session, f: UsageFilter) => filtering(f) && s.Pairs.some(p => pairMatches(p, f));
+const groupPairHit = (g: Group, f: UsageFilter) => !filtering(f) || g.Sessions.some(s => pairHit(s, f));
+
+/** Models and efforts across the groups' sessions, most requests first. */
+export function pairOptions(groups: Group[]): { models: string[]; efforts: string[] } {
+  const models = new Map<string, number>(), efforts = new Map<string, number>();
+  for (const g of groups) for (const s of g.Sessions) for (const p of s.Pairs) {
+    models.set(p.Model, (models.get(p.Model) ?? 0) + p.Calls);
+    efforts.set(p.Effort, (efforts.get(p.Effort) ?? 0) + p.Calls);
+  }
+  const ranked = (m: Map<string, number>) => [...m].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([k]) => k);
+  return { models: ranked(models), efforts: ranked(efforts) };
+}
+
 export type GroupSort = 'recent' | 'tokens';
 
-export function visibleTree(groups: Group[], query: string, sort: GroupSort = 'recent'): Array<{ group: Group; depth: number }> {
+export function visibleTree(groups: Group[], query: string, sort: GroupSort = 'recent', filter: UsageFilter = noFilter): Array<{ group: Group; depth: number }> {
   const q = query.trim().toLowerCase();
   const byId = new Map(groups.map(g => [g.ID, g]));
   const rows: Array<{ group: Group; depth: number }> = [];
@@ -25,7 +42,7 @@ export function visibleTree(groups: Group[], query: string, sort: GroupSort = 'r
     return at;
   };
   const compare = (a: Group, b: Group) => (sort === 'recent' ? latestInTree(b) - latestInTree(a) : 0) || b.TreeTotal - a.TreeTotal || a.ID.localeCompare(b.ID);
-  const visible = (g: Group): boolean => groupHit(g, q) || g.Children.some(id => { const child = byId.get(id); return child ? visible(child) : false; });
+  const visible = (g: Group): boolean => (groupHit(g, q) && groupPairHit(g, filter)) || g.Children.some(id => { const child = byId.get(id); return child ? visible(child) : false; });
   const walk = (g: Group, depth: number) => {
     if (!visible(g)) return;
     rows.push({ group: g, depth });
@@ -35,10 +52,10 @@ export function visibleTree(groups: Group[], query: string, sort: GroupSort = 'r
   return rows;
 }
 
-export function summary(groups: Group[], query: string, stale: number): string {
+export function summary(groups: Group[], query: string, stale: number, filter: UsageFilter = noFilter): string {
   const q = query.trim().toLowerCase();
-  if (q) {
-    const hits = groups.filter(g => groupHit(g, q));
+  if (q || filtering(filter)) {
+    const hits = groups.filter(g => groupHit(g, q) && groupPairHit(g, filter));
     return `${hits.length} of ${groups.length} groups match · ${fmtTokens(hits.reduce((n, g) => n + g.Totals.Total, 0))} tokens`;
   }
   const total = groups.filter(g => !g.ParentID).reduce((n, g) => n + g.TreeTotal, 0);

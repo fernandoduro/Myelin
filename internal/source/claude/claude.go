@@ -3,6 +3,7 @@ package claude
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"io"
 	"io/fs"
@@ -17,7 +18,7 @@ import (
 	"github.com/fernandoduro/myelin/internal/signals"
 )
 
-const ParserVersion = 2
+const ParserVersion = 3
 
 type tokenUsage struct {
 	InputTokens  int64 `json:"input_tokens"`
@@ -27,20 +28,27 @@ type tokenUsage struct {
 }
 
 type record struct {
-	Type         string      `json:"type"`
-	Cwd          string      `json:"cwd"`
-	GitBranch    string      `json:"gitBranch"`
-	Timestamp    string      `json:"timestamp"`
-	IsMeta       bool        `json:"isMeta"`
-	RequestID    string      `json:"requestId"`
-	UUID         string      `json:"uuid"`
-	ParentUUID   *string     `json:"parentUuid"`
-	LeafUUID     string      `json:"leafUuid"`
-	AITitle      string      `json:"aiTitle"`
-	PRNumber     int         `json:"prNumber"`
-	PRRepository string      `json:"prRepository"`
-	Attachment   *attachment `json:"attachment"`
-	Message      *struct {
+	Type          string      `json:"type"`
+	Cwd           string      `json:"cwd"`
+	GitBranch     string      `json:"gitBranch"`
+	Timestamp     string      `json:"timestamp"`
+	IsMeta        bool        `json:"isMeta"`
+	RequestID     string      `json:"requestId"`
+	UUID          string      `json:"uuid"`
+	ParentUUID    *string     `json:"parentUuid"`
+	LeafUUID      string      `json:"leafUuid"`
+	AITitle       string      `json:"aiTitle"`
+	PRNumber      int         `json:"prNumber"`
+	PRRepository  string      `json:"prRepository"`
+	Attachment    *attachment `json:"attachment"`
+	PerTurnEffort string      `json:"perTurnEffort"`
+	Effort        string      `json:"effort"`
+	Params        *struct {
+		OutputConfig struct {
+			Effort string `json:"effort"`
+		} `json:"output_config"`
+	} `json:"params"`
+	Message *struct {
 		Model   string          `json:"model"`
 		Content json.RawMessage `json:"content"`
 		Usage   *tokenUsage     `json:"usage"`
@@ -66,8 +74,9 @@ type block struct {
 }
 
 type request struct {
-	model string
-	usage tokenUsage
+	model, effort string
+	recorded      bool
+	usage         tokenUsage
 }
 
 type parser struct {
@@ -75,6 +84,7 @@ type parser struct {
 	requests map[string]request
 	order    []string
 	sawUUID  bool
+	sent     string
 	skipped  int
 }
 
@@ -150,6 +160,10 @@ func (p *parser) apply(rec *record) {
 		}
 	}
 	switch rec.Type {
+	case "api-request":
+		if rec.Params != nil {
+			p.sent = rec.Params.OutputConfig.Effort
+		}
 	case "ai-title":
 		if rec.AITitle != "" {
 			p.s.Title = rec.AITitle
@@ -231,10 +245,17 @@ func (p *parser) assistant(rec *record, ts time.Time) {
 		key = rec.UUID
 	}
 	if m.Usage != nil && key != "" {
-		if _, seen := p.requests[key]; !seen {
+		prev, seen := p.requests[key]
+		if !seen {
 			p.order = append(p.order, key)
 		}
-		p.requests[key] = request{model: m.Model, usage: *m.Usage}
+		r := request{model: m.Model, usage: *m.Usage, effort: prev.effort, recorded: prev.recorded}
+		if e := cmp.Or(rec.PerTurnEffort, rec.Effort); e != "" {
+			r.effort, r.recorded = e, true
+		} else if !r.recorded && r.effort == "" {
+			r.effort = p.sent
+		}
+		p.requests[key] = r
 	}
 	var blocks []block
 	if json.Unmarshal(m.Content, &blocks) != nil {
@@ -277,19 +298,17 @@ func (p *parser) tool(b block, ts time.Time) {
 }
 
 func (p *parser) finishUsage() {
-	byModel := map[string]*model.Usage{}
-	var models []string
+	type pair struct{ model, effort string }
+	byPair := map[pair]*model.Usage{}
+	var pairs []pair
 	for _, k := range p.order {
 		r := p.requests[k]
-		name := r.model
-		if name == "" {
-			name = "unknown"
-		}
-		u := byModel[name]
+		key := pair{cmp.Or(r.model, "unknown"), r.effort}
+		u := byPair[key]
 		if u == nil {
-			u = &model.Usage{Model: name, BillingProvider: "anthropic"}
-			byModel[name] = u
-			models = append(models, name)
+			u = &model.Usage{Model: key.model, Effort: key.effort, BillingProvider: "anthropic"}
+			byPair[key] = u
+			pairs = append(pairs, key)
 		}
 		u.Input += r.usage.InputTokens
 		u.Output += r.usage.OutputTokens
@@ -297,7 +316,7 @@ func (p *parser) finishUsage() {
 		u.CacheWrite += r.usage.CacheWrite
 		u.Calls++
 	}
-	for _, name := range models {
-		p.s.Usage = append(p.s.Usage, *byModel[name])
+	for _, key := range pairs {
+		p.s.Usage = append(p.s.Usage, *byPair[key])
 	}
 }

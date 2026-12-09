@@ -1,12 +1,15 @@
 package model
 
 import (
+	"cmp"
 	"errors"
+	"slices"
 	"time"
 )
 
 type Usage struct {
 	Model           string
+	Effort          string
 	BillingProvider string
 	Input           int64
 	Output          int64
@@ -17,6 +20,35 @@ type Usage struct {
 }
 
 func (u Usage) Total() int64 { return u.Input + u.Output + u.CacheRead + u.CacheWrite }
+
+// EffortUnknown names the effort of requests whose transcript recorded none.
+const EffortUnknown = "unknown"
+
+func (u Usage) EffortOrUnknown() string { return cmp.Or(u.Effort, EffortUnknown) }
+
+type Pair struct {
+	Model, Effort string
+	Calls, Tokens int64
+}
+
+// Pairs totals usage per model and effort, most calls first.
+func Pairs(usage []Usage) []Pair {
+	idx := map[[2]string]int{}
+	var out []Pair
+	for _, u := range usage {
+		key := [2]string{u.Model, u.EffortOrUnknown()}
+		i, ok := idx[key]
+		if !ok {
+			i = len(out)
+			idx[key] = i
+			out = append(out, Pair{Model: key[0], Effort: key[1]})
+		}
+		out[i].Calls += u.Calls
+		out[i].Tokens += u.Total()
+	}
+	slices.SortStableFunc(out, func(a, b Pair) int { return cmp.Or(cmp.Compare(b.Calls, a.Calls), cmp.Compare(b.Tokens, a.Tokens)) })
+	return out
+}
 
 type Session struct {
 	ID             string

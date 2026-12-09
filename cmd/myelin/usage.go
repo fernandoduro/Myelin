@@ -19,6 +19,7 @@ type usageOptions struct {
 	Days      int
 	Workspace string
 	Kind      string
+	Filter    loadusage.Filter
 	Now       func() time.Time
 }
 
@@ -51,7 +52,7 @@ func printUsage(st *store.Store, c *catalog.Catalog, o usageOptions, out io.Writ
 			return err
 		}
 	}
-	u, err := loadusage.Load(st, c, since)
+	u, err := loadusage.Load(st, c, since, o.Filter)
 	if err != nil {
 		return err
 	}

@@ -2,6 +2,7 @@ package hermes
 
 import (
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"math"
 	"os"
@@ -16,7 +17,7 @@ import (
 	"github.com/fernandoduro/myelin/internal/signals"
 )
 
-const ParserVersion = 1
+const ParserVersion = 2
 
 type DB struct{ Path, Profile string }
 
@@ -65,6 +66,9 @@ func Read(d DB) ([]model.Session, error) {
 		err = readSessionCounters(db, d, cols, sessions)
 	}
 	if err != nil {
+		return nil, err
+	}
+	if err := readEfforts(db, d, cols, sessions); err != nil {
 		return nil, err
 	}
 	if err := readMessages(db, d, sessions); err != nil {
@@ -135,6 +139,36 @@ func readModelUsage(db *sql.DB, d DB, sessions map[string]*model.Session) error 
 		}
 		if s := sessions[sid(d, id)]; s != nil {
 			s.Usage = append(s.Usage, u)
+		}
+	}
+	return rows.Err()
+}
+
+func readEfforts(db *sql.DB, d DB, cols map[string]bool, sessions map[string]*model.Session) error {
+	if !cols["model_config"] {
+		return nil
+	}
+	rows, err := db.Query(`SELECT id, model_config FROM sessions WHERE model_config IS NOT NULL`)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id, raw string
+		if err := rows.Scan(&id, &raw); err != nil {
+			return err
+		}
+		var cfg struct {
+			Reasoning struct {
+				Effort string `json:"effort"`
+			} `json:"reasoning_config"`
+		}
+		s := sessions[sid(d, id)]
+		if s == nil || json.Unmarshal([]byte(raw), &cfg) != nil || cfg.Reasoning.Effort == "" {
+			continue
+		}
+		for i := range s.Usage {
+			s.Usage[i].Effort = cfg.Reasoning.Effort
 		}
 	}
 	return rows.Err()

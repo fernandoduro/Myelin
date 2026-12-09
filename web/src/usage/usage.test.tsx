@@ -9,7 +9,7 @@ import { badge, countsFor, sortByWaste, tips } from './usage';
 const counts = (over: Partial<UsageCounts>): UsageCounts => ({ ListedSessions: 0, ContextTokens: 0, UsedSessions: 0, Uses: 0, UsedTokens: 0, LastUsed: '0001-01-01T00:00:00Z', ...over });
 const item: ItemUsage = { ItemID: 7, ...counts({ ListedSessions: 12, ContextTokens: 48000, UsedSessions: 2, Uses: 3, UsedTokens: 900000, LastUsed: '2026-12-01T10:00:00Z' }),
   ByWorkspace: [{ WorkspaceID: 1, ...counts({ ListedSessions: 4, ContextTokens: 16000 }) }, { WorkspaceID: 2, ...counts({ ListedSessions: 8, ContextTokens: 32000, UsedSessions: 2 }) }] };
-const usage: LoadUsage = { Since: '', Workspaces: [], Items: [item] };
+const usage: LoadUsage = { Since: '', Workspaces: [], Items: [item], Models: [], Efforts: [] };
 
 test('counts are per workspace, or totals when no workspace is given', () => {
   expect(countsFor(usage, 7)?.ListedSessions).toBe(12);
@@ -73,4 +73,9 @@ test('a badge tip describes its row button and shows when the button gets keyboa
   await userEvent.tab();
   expect(button).toHaveFocus();
   expect(screen.getByRole('tooltip')).toHaveTextContent(tips.unused);
+});
+
+test('the usage heading names an active model and effort filter', () => {
+  render(<UsageSection usage={item} kind="skill" workspaces={[]} days={0} filter={{ model: 'claude-opus-5-5', effort: 'medium' }} />);
+  expect(screen.getByRole('heading', { name: 'Usage, all time, claude-opus-5-5 · medium' })).toBeInTheDocument();
 });

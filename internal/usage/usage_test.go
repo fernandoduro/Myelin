@@ -111,3 +111,30 @@ func TestComputeSkipsSessionsBeforeTheWindow(t *testing.T) {
 		}
 	}
 }
+
+func TestFilterKeepsOnlyMatchingUsageRows(t *testing.T) {
+	ended := time.Date(2026, 11, 10, 12, 0, 0, 0, time.UTC)
+	mixed := model.Session{ID: "mixed", Cwd: "/tmp", EndedAt: ended, Usage: []model.Usage{
+		{Model: "claude-sonnet-5-5", Effort: "low", Input: 100, Calls: 4},
+		{Model: "claude-opus-5-5", Effort: "high", Input: 900, Calls: 1},
+	}}
+	old := model.Session{ID: "old", Cwd: "/tmp", EndedAt: ended, Usage: []model.Usage{{Model: "claude-opus-5-5", Input: 50, Calls: 1}}}
+	in := []model.Session{mixed, old}
+	got := Filter{Model: "claude-sonnet-5-5", Effort: "low"}.Apply(in)
+	if len(got) != 1 || got[0].ID != "mixed" || got[0].TotalTokens() != 100 || got[0].Requests() != 4 {
+		t.Fatalf("sonnet/low = %+v", got)
+	}
+	if got := (Filter{Effort: model.EffortUnknown}).Apply(in); len(got) != 1 || got[0].ID != "old" {
+		t.Errorf("unknown effort = %+v", got)
+	}
+	if got := (Filter{}).Apply(in); len(got) != 2 || got[0].TotalTokens() != 1000 {
+		t.Errorf("no filter = %+v", got)
+	}
+	if len(in[0].Usage) != 2 {
+		t.Error("Apply changed its input")
+	}
+	models, efforts := Options(in, time.Time{})
+	if len(models) != 2 || models[0] != "claude-sonnet-5-5" || len(efforts) != 3 || efforts[0] != "low" {
+		t.Errorf("options = %v %v, want most calls first", models, efforts)
+	}
+}

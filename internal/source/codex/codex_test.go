@@ -156,3 +156,42 @@ func TestParseCountsAPluginSkillReadUnderItsListedName(t *testing.T) {
 	}
 	t.Errorf("the read must count for the listed plugin name: %+v", s.Loads)
 }
+
+func TestParseSplitsUsageByEffort(t *testing.T) {
+	log := `{"timestamp":"2026-12-09T09:00:00Z","type":"session_meta","payload":{"id":"t5","cwd":"/work/repo","source":"cli"}}
+{"timestamp":"2026-12-09T09:00:01Z","type":"turn_context","payload":{"cwd":"/work/repo","model":"gpt-6.2-sol","effort":"low"}}
+{"timestamp":"2026-12-09T09:00:02Z","type":"token_usage_record","payload":{"response_id":"r1","usage":{"input_tokens":10,"cached_input_tokens":0,"output_tokens":1}}}
+{"timestamp":"2026-12-09T09:00:03Z","type":"turn_context","payload":{"cwd":"/work/repo","model":"gpt-6.2-sol","effort":"xhigh"}}
+{"timestamp":"2026-12-09T09:00:04Z","type":"token_usage_record","payload":{"response_id":"r2","usage":{"input_tokens":20,"cached_input_tokens":0,"output_tokens":1}}}
+{"timestamp":"2026-12-09T09:00:05Z","type":"token_usage_record","payload":{"response_id":"r3","usage":{"input_tokens":30,"cached_input_tokens":0,"output_tokens":1}}}
+`
+	p := filepath.Join(t.TempDir(), "sessions", "rollout-2026-12-09T09-00-00-t5.jsonl")
+	write(t, p, log)
+	s, _, err := ParseFile(p, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]model.Usage{}
+	for _, u := range s.Usage {
+		got[u.Model+"/"+u.Effort] = u
+	}
+	if len(got) != 2 || got["gpt-6.2-sol/low"].Input != 10 || got["gpt-6.2-sol/xhigh"].Input != 50 || got["gpt-6.2-sol/xhigh"].Calls != 2 {
+		t.Errorf("usage = %+v, want low 10 and xhigh 50 over 2 calls", s.Usage)
+	}
+}
+
+func TestTotalsFallbackKeepsTheEffort(t *testing.T) {
+	log := `{"timestamp":"2026-12-09T09:00:00Z","type":"session_meta","payload":{"id":"t6","cwd":"/work/repo","source":"cli"}}
+{"timestamp":"2026-12-09T09:00:01Z","type":"turn_context","payload":{"model":"gpt-6.2-sol","effort":"medium"}}
+{"timestamp":"2026-12-09T09:00:02Z","type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":30,"cached_input_tokens":10,"output_tokens":3}}}}
+`
+	p := filepath.Join(t.TempDir(), "sessions", "rollout-2026-12-09T09-00-00-t6.jsonl")
+	write(t, p, log)
+	s, _, err := ParseFile(p, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(s.Usage) != 1 || s.Usage[0].Effort != "medium" {
+		t.Errorf("usage = %+v, want effort medium", s.Usage)
+	}
+}

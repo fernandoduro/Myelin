@@ -2,6 +2,7 @@
 package usage
 
 import (
+	"cmp"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -127,10 +128,7 @@ func Compute(sessions []model.Session, loads map[string][]model.Load, workspaces
 	wsTotals := map[int64]*api.WorkspaceUsage{}
 	items := map[int64]*tally{}
 	for _, s := range sessions {
-		at := s.EndedAt
-		if at.Before(s.StartedAt) {
-			at = s.StartedAt
-		}
+		at := lastRan(s)
 		if !since.IsZero() && at.Before(since) {
 			continue
 		}
@@ -213,6 +211,66 @@ func Compute(sessions []model.Session, loads map[string][]model.Load, workspaces
 	return out
 }
 
+func lastRan(s model.Session) time.Time {
+	if s.EndedAt.Before(s.StartedAt) {
+		return s.StartedAt
+	}
+	return s.EndedAt
+}
+
+// Filter narrows usage to requests on one model and/or one effort; an empty field matches everything.
+type Filter struct{ Model, Effort string }
+
+func (f Filter) keep(u model.Usage) bool {
+	return (f.Model == "" || u.Model == f.Model) && (f.Effort == "" || u.EffortOrUnknown() == f.Effort)
+}
+
+// Apply returns copies of the sessions holding only matching usage, dropping sessions with none.
+func (f Filter) Apply(sessions []model.Session) []model.Session {
+	if f == (Filter{}) {
+		return sessions
+	}
+	var out []model.Session
+	for _, s := range sessions {
+		var kept []model.Usage
+		for _, u := range s.Usage {
+			if f.keep(u) {
+				kept = append(kept, u)
+			}
+		}
+		if len(kept) > 0 {
+			s.Usage = kept
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// Options lists the models and efforts of sessions that ran at or after since, most requests first.
+func Options(sessions []model.Session, since time.Time) (models, efforts []string) {
+	var usage []model.Usage
+	for _, s := range sessions {
+		if since.IsZero() || !lastRan(s).Before(since) {
+			usage = append(usage, s.Usage...)
+		}
+	}
+	byModel, byEffort := map[string]int64{}, map[string]int64{}
+	for _, p := range model.Pairs(usage) {
+		byModel[p.Model] += p.Calls
+		byEffort[p.Effort] += p.Calls
+	}
+	return ranked(byModel), ranked(byEffort)
+}
+
+func ranked(calls map[string]int64) []string {
+	out := make([]string, 0, len(calls))
+	for k := range calls {
+		out = append(out, k)
+	}
+	slices.SortFunc(out, func(a, b string) int { return cmp.Or(cmp.Compare(calls[b], calls[a]), strings.Compare(a, b)) })
+	return out
+}
+
 func uniq(a, b int64) []int64 {
 	if a == b {
 		return []int64{a}
@@ -220,8 +278,8 @@ func uniq(a, b int64) []int64 {
 	return []int64{a, b}
 }
 
-// Load reads sessions, their loads and the catalog, then computes usage since the given time (zero: all).
-func Load(st *store.Store, c *catalog.Catalog, since time.Time) (api.LoadUsage, error) {
+// Load reads sessions, their loads and the catalog, then computes usage of the requests f keeps since the given time (zero: all).
+func Load(st *store.Store, c *catalog.Catalog, since time.Time, f Filter) (api.LoadUsage, error) {
 	sessions, err := st.Sessions()
 	if err != nil {
 		return api.LoadUsage{}, err
@@ -238,5 +296,7 @@ func Load(st *store.Store, c *catalog.Catalog, since time.Time) (api.LoadUsage, 
 	if err != nil {
 		return api.LoadUsage{}, err
 	}
-	return Compute(sessions, loads, workspaces, idx, since), nil
+	out := Compute(f.Apply(sessions), loads, workspaces, idx, since)
+	out.Models, out.Efforts = Options(sessions, since)
+	return out, nil
 }

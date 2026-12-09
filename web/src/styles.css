@@ -32,6 +32,8 @@ main{min-height:calc(100vh - 54px)}
 .control-row input,.control-row select{min-width:200px}
 .text-button{padding:0;border:0;background:transparent;color:var(--accent);text-align:left}
 .numeric{text-align:right}
+.pair{white-space:nowrap}
+.model-select{max-width:12rem}
 .hit{background:var(--sel)}
 @media(max-width:750px){.sessions-layout{grid-template-columns:1fr}.sessions-sidebar{border-right:0;border-bottom:1px solid var(--line);max-height:35vh}.detail-column{padding:16px}}
 .environment-layout{display:grid;grid-template-columns:minmax(150px,18%) minmax(240px,30%) minmax(0,1fr);min-height:calc(100vh - 54px)}

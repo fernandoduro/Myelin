@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -36,5 +37,18 @@ func TestClaudeArchivesReadsProjectsUnderArchivesDir(t *testing.T) {
 	got := claudeArchives(data)
 	if len(got) != 1 || got[0] != filepath.Join(data, "archives/claude/2026-10-27/projects") {
 		t.Fatalf("archives = %v", got)
+	}
+}
+
+func TestClaudeArchivesListsTheNewestSnapshotFirst(t *testing.T) {
+	data := t.TempDir()
+	for _, dir := range []string{"archives/claude/2026-10-27/projects", "archives/claude/2026-12-09/projects"} {
+		if err := os.MkdirAll(filepath.Join(data, dir), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got := claudeArchives(data)
+	if len(got) != 2 || !strings.Contains(got[0], "2026-12-09") {
+		t.Fatalf("archives = %v, want 2026-12-09 first", got)
 	}
 }

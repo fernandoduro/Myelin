@@ -1,5 +1,5 @@
 import { g, s } from './fixtures';
-import { splitDecisions, summary, visibleTree } from './logic';
+import { pairOptions, splitDecisions, summary, visibleTree } from './logic';
 
 test('split preserves the remainder and selected grouping', () => {
   const group = g('claude:c', { Sessions: [s('claude:c'), s('claude:x'), s('claude:y'), s('claude:d'), s('claude:sub', true)] });
@@ -31,4 +31,15 @@ test('recent order uses the latest nested session for roots and children', () =>
 test('summary counts roots without double counting nested groups', () => {
   expect(summary([g('a'), g('b')], '', 2)).toBe('2 groups · 2 tokens · 2 stale decisions');
   expect(summary([g('a'), g('b')], '/work/a', 0)).toBe('1 of 2 groups match · 1 tokens');
+});
+
+test('a model and effort filter keeps groups with a matching session', () => {
+  const pair = (Model: string, Effort: string, Calls: number) => ({ Model, Effort, Calls, Tokens: 1 });
+  const q = g('claude:q', { Sessions: [{ ...s('claude:q'), Pairs: [pair('claude-sonnet-5-5', 'low', 9)] }] });
+  const plan = g('claude:p', { Sessions: [{ ...s('claude:p'), Pairs: [pair('claude-opus-5-5', 'high', 3), pair('claude-sonnet-5-5', 'unknown', 1)] }] });
+  expect(visibleTree([q, plan], '', 'tokens', { model: 'claude-sonnet-5-5', effort: '' }).map(r => r.group.ID).sort()).toEqual(['claude:p', 'claude:q']);
+  expect(visibleTree([q, plan], '', 'tokens', { model: '', effort: 'low' }).map(r => r.group.ID)).toEqual(['claude:q']);
+  expect(visibleTree([q, plan], '', 'tokens', { model: 'claude-opus-5-5', effort: 'low' })).toEqual([]);
+  expect(summary([q, plan], '', 0, { model: '', effort: 'high' })).toBe('1 of 2 groups match · 1 tokens');
+  expect(pairOptions([q, plan])).toEqual({ models: ['claude-sonnet-5-5', 'claude-opus-5-5'], efforts: ['low', 'high', 'unknown'] });
 });

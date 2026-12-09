@@ -141,16 +141,25 @@ func (s *Server) groups(w http.ResponseWriter, r *http.Request) {
 		v := api.Group{ID: g.ID, Name: g.Name, Suggested: g.Suggested, ParentID: g.ParentID, Scope: g.Scope,
 			Roots: roots, Children: children, TreeTotal: g.TreeTotal, Start: g.Start, End: g.End, Sessions: []api.Session{},
 			Totals: api.Totals{Input: g.Totals.Input, Output: g.Totals.Output, CacheRead: g.Totals.CacheRead, CacheWrite: g.Totals.CacheWrite,
-				Reasoning: g.Totals.Reasoning, Calls: g.Totals.Calls, Total: g.Totals.Total, ByModel: byModel, ByProvider: byProvider}}
+				Reasoning: g.Totals.Reasoning, Calls: g.Totals.Calls, Total: g.Totals.Total, ByModel: byModel, ByProvider: byProvider,
+				ByModelEffort: modelEfforts(g.Totals.ByModelEffort)}}
 		for _, id := range g.Sessions {
 			ss := byID[id]
 			v.Sessions = append(v.Sessions, api.Session{ID: id, Provider: ss.Provider, Title: ss.Title, Scope: derived[id].Scope, Cwd: ss.Cwd,
 				SourcePath: ss.SourcePath, Start: ss.StartedAt, Tokens: ss.TotalTokens(), Child: ss.ParentID != "",
-				CanDeleteTranscript: s.canDeleteTranscript(ss)})
+				CanDeleteTranscript: s.canDeleteTranscript(ss), Pairs: modelEfforts(model.Pairs(ss.Usage))})
 		}
 		views = append(views, v)
 	}
 	writeJSON(w, api.Groups{Groups: views, Stale: len(stale)})
+}
+
+func modelEfforts(pairs []model.Pair) []api.ModelEffort {
+	out := make([]api.ModelEffort, 0, len(pairs))
+	for _, p := range pairs {
+		out = append(out, api.ModelEffort(p))
+	}
+	return out
 }
 
 func (s *Server) session(w http.ResponseWriter, r *http.Request) {
@@ -164,7 +173,7 @@ func (s *Server) session(w http.ResponseWriter, r *http.Request) {
 		if ss.ID == id {
 			usage := make([]api.Usage, 0, len(ss.Usage))
 			for _, u := range ss.Usage {
-				usage = append(usage, api.Usage{Model: u.Model, BillingProvider: u.BillingProvider, Input: u.Input, Output: u.Output,
+				usage = append(usage, api.Usage{Model: u.Model, Effort: u.EffortOrUnknown(), BillingProvider: u.BillingProvider, Input: u.Input, Output: u.Output,
 					CacheRead: u.CacheRead, CacheWrite: u.CacheWrite, Reasoning: u.Reasoning, Calls: u.Calls})
 			}
 			writeJSON(w, api.SessionDetail{ID: ss.ID, Provider: ss.Provider, Title: ss.Title, Cwd: ss.Cwd, Branch: ss.Branch,

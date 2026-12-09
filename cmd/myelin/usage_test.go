@@ -56,6 +56,20 @@ func TestCatalogUsageListsLeastUsedFirst(t *testing.T) {
 	if !strings.Contains(out.String(), "     1                  100     0  -           skill:idle") || strings.Contains(out.String(), "skill:used") {
 		t.Fatalf("a project shows only its own sessions:\n%s", out.String())
 	}
+	out.Reset()
+	if err := runCatalog([]string{"usage", "--workspace", "global", "--effort", "xhigh"}, env); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(out.String(), "skill:idle") {
+		t.Fatalf("no request ran at xhigh, so nothing was carried:\n%s", out.String())
+	}
+	out.Reset()
+	if err := runCatalog([]string{"usage", "--workspace", "global", "--model", "m", "--effort", "unknown"}, env); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "     2                  200     0  -           skill:idle") {
+		t.Fatalf("m at unknown effort is every request:\n%s", out.String())
+	}
 	for _, args := range [][]string{{"usage", "--days", "-1"}, {"usage", "--workspace", "/nowhere"}} {
 		if err := runCatalog(args, env); err == nil {
 			t.Errorf("%v: no error", args)

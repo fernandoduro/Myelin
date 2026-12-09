@@ -16,6 +16,7 @@ import (
 	"github.com/fernandoduro/myelin/internal/catalog"
 	"github.com/fernandoduro/myelin/internal/ingest"
 	"github.com/fernandoduro/myelin/internal/store"
+	loadusage "github.com/fernandoduro/myelin/internal/usage"
 )
 
 type catalogEnv struct {
@@ -123,10 +124,12 @@ func runCatalog(args []string, env catalogEnv) error {
 	}
 	kind := fs.String("kind", "", "list, usage: only this kind")
 	var days *int
-	var usageWS *string
+	var usageWS, usageModel, usageEffort *string
 	if sub == "usage" {
 		days = fs.Int("days", 30, "sessions of the last N days (0: all)")
 		usageWS = fs.String("workspace", "", "counts for this workspace (path, ID, or global for every session)")
+		usageModel = fs.String("model", "", "count only requests on this model, e.g. claude-sonnet-5-5")
+		usageEffort = fs.String("effort", "", "count only requests at this effort: low, medium, high, xhigh, max or unknown")
 	}
 	if err := fs.Parse(args[1:]); err != nil {
 		return err
@@ -165,7 +168,8 @@ func runCatalog(args []string, env catalogEnv) error {
 	case "show":
 		return showItem(c, fs.Arg(0), env.Out)
 	case "usage":
-		return printUsage(st, c, usageOptions{Days: *days, Workspace: *usageWS, Kind: *kind, Now: env.Now}, env.Out)
+		return printUsage(st, c, usageOptions{Days: *days, Workspace: *usageWS, Kind: *kind, Now: env.Now,
+			Filter: loadusage.Filter{Model: *usageModel, Effort: *usageEffort}}, env.Out)
 	case "export":
 		return exportCatalog(c, fs.Arg(0), env.Host, env.Out)
 	case "scan":
