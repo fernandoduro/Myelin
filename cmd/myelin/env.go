@@ -112,6 +112,8 @@ func runEnv(args []string, env envEnv) error {
 	expect := fs.String("expect", "", "with --apply: refuse unless the plan matches this dry-run digest")
 	cursorAnswer := fs.String("cursor-answer", "", "file holding Cursor's answer")
 	outFile := fs.String("out", "", "probe-finish: file to write the table to")
+	claudeModel := fs.String("claude-model", envOr("MYELIN_CLAUDE_PROBE_MODEL", environment.DefaultClaudeModel), "probe-locations, loaded-skills: Claude model (default $MYELIN_CLAUDE_PROBE_MODEL, else "+environment.DefaultClaudeModel+")")
+	codexModel := fs.String("codex-model", envOr("MYELIN_CODEX_PROBE_MODEL", environment.DefaultCodexModel), "probe-locations, loaded-skills: Codex model (default $MYELIN_CODEX_PROBE_MODEL, else "+environment.DefaultCodexModel+"; if Codex rejects it, the probe retries once with Codex's default)")
 	pos, err := parseInterleaved(fs, args[1:])
 	if err != nil {
 		return err
@@ -127,6 +129,7 @@ func runEnv(args []string, env envEnv) error {
 	if len(pos) != n {
 		return fmt.Errorf("env %s takes %d argument(s)", sub, n)
 	}
+	runners := environment.Runners(*claudeModel, *codexModel)
 	st, err := store.Open(filepath.Join(*data, "myelin.db"))
 	if err != nil {
 		return err
@@ -284,7 +287,7 @@ func runEnv(args []string, env envEnv) error {
 		}
 		printResult(w, rep.Result)
 	case "probe-locations":
-		cfg := environment.ProbeConfig{Candidates: environment.DefaultCandidates(), Runners: environment.DefaultRunners, Exec: env.Exec}
+		cfg := environment.ProbeConfig{Candidates: environment.DefaultCandidates(), Runners: runners, Exec: env.Exec}
 		if dry {
 			cfg.Workspace = filepath.Join(os.TempDir(), environment.ProbePrefix+"*")
 		} else {
@@ -357,7 +360,7 @@ func runEnv(args []string, env envEnv) error {
 		if dry {
 			fmt.Fprintln(w, "DRY RUN — no session started; re-run with --apply")
 			fmt.Fprintln(w, "commands:")
-			for _, r := range environment.DefaultRunners {
+			for _, r := range runners {
 				fmt.Fprintf(w, "  %s\n", strings.ReplaceAll(strings.Join(r.Command, " "), "{prompt}", strconv.Quote(environment.LoadedPrompt)))
 			}
 			return nil
@@ -367,12 +370,15 @@ func runEnv(args []string, env envEnv) error {
 			return err
 		}
 		defer os.RemoveAll(ws)
-		reports, err := e.LoadedSkills(environment.ProbeConfig{Runners: environment.DefaultRunners, Workspace: ws, Exec: env.Exec}, answer)
+		reports, err := e.LoadedSkills(environment.ProbeConfig{Runners: runners, Workspace: ws, Exec: env.Exec}, answer)
 		if err != nil {
 			return err
 		}
 		for _, r := range reports {
 			fmt.Fprintf(w, "%s: %d skills\n", r.Tool, len(r.Names))
+			if r.Fallback != "" {
+				fmt.Fprintf(w, "  %s\n", r.Fallback)
+			}
 			for _, n := range r.Unexpected {
 				fmt.Fprintf(w, "  unexpected: %s\n", n)
 			}
