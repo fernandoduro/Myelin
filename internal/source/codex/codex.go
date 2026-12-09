@@ -17,7 +17,7 @@ import (
 	"github.com/fernandoduro/myelin/internal/signals"
 )
 
-const ParserVersion = 2
+const ParserVersion = 3
 
 var ErrNoMeta = errors.New("codex: rollout has no session_meta")
 
@@ -63,6 +63,7 @@ type payload struct {
 	Arguments  string          `json:"arguments"`
 	Input      json.RawMessage `json:"input"`
 	Model      string          `json:"model"`
+	Effort     string          `json:"effort"`
 	Cwd        string          `json:"cwd"`
 	ResponseID string          `json:"response_id"`
 	Usage      *tokens         `json:"usage"`
@@ -72,15 +73,17 @@ type payload struct {
 }
 
 type parser struct {
-	s          model.Session
-	titles     map[string]string
-	model      string
-	byResp     map[string]model.Usage
-	order      []string
-	lastTotal  *tokens
-	totalModel string
-	skipped    int
-	listed     map[string]string
+	s           model.Session
+	titles      map[string]string
+	model       string
+	effort      string
+	byResp      map[string]model.Usage
+	order       []string
+	lastTotal   *tokens
+	totalModel  string
+	totalEffort string
+	skipped     int
+	listed      map[string]string
 }
 
 func Discover(home string) ([]string, error) {
@@ -176,6 +179,9 @@ func (p *parser) apply(e entry) {
 		if pl.Model != "" {
 			p.model = pl.Model
 		}
+		if pl.Effort != "" {
+			p.effort = pl.Effort
+		}
 		if pl.Cwd != "" && p.s.Cwd == "" {
 			p.s.Cwd = pl.Cwd
 		}
@@ -184,7 +190,7 @@ func (p *parser) apply(e entry) {
 			if _, seen := p.byResp[pl.ResponseID]; !seen {
 				p.order = append(p.order, pl.ResponseID)
 			}
-			p.byResp[pl.ResponseID] = toUsage(p.model, *pl.Usage)
+			p.byResp[pl.ResponseID] = toUsage(p.model, p.effort, *pl.Usage)
 		}
 	case "event_msg":
 		p.event(pl)
@@ -258,7 +264,7 @@ func (p *parser) event(pl payload) {
 	case "token_count":
 		if pl.Info != nil && pl.Info.Total != nil {
 			p.lastTotal = pl.Info.Total
-			p.totalModel = p.model
+			p.totalModel, p.totalEffort = p.model, p.effort
 		}
 	}
 }
@@ -290,21 +296,23 @@ func (p *parser) item(pl payload, ts time.Time) {
 func (p *parser) finishUsage() {
 	if len(p.order) == 0 {
 		if p.lastTotal != nil {
-			u := toUsage(p.totalModel, *p.lastTotal)
+			u := toUsage(p.totalModel, p.totalEffort, *p.lastTotal)
 			u.Calls = 0
 			p.s.Usage = []model.Usage{u}
 		}
 		return
 	}
-	byModel := map[string]*model.Usage{}
-	var models []string
+	type pair struct{ model, effort string }
+	byPair := map[pair]*model.Usage{}
+	var pairs []pair
 	for _, id := range p.order {
 		r := p.byResp[id]
-		u := byModel[r.Model]
+		key := pair{r.Model, r.Effort}
+		u := byPair[key]
 		if u == nil {
-			u = &model.Usage{Model: r.Model, BillingProvider: r.BillingProvider}
-			byModel[r.Model] = u
-			models = append(models, r.Model)
+			u = &model.Usage{Model: r.Model, Effort: r.Effort, BillingProvider: r.BillingProvider}
+			byPair[key] = u
+			pairs = append(pairs, key)
 		}
 		u.Input += r.Input
 		u.Output += r.Output
@@ -313,12 +321,12 @@ func (p *parser) finishUsage() {
 		u.Reasoning += r.Reasoning
 		u.Calls += r.Calls
 	}
-	for _, m := range models {
-		p.s.Usage = append(p.s.Usage, *byModel[m])
+	for _, key := range pairs {
+		p.s.Usage = append(p.s.Usage, *byPair[key])
 	}
 }
 
-func toUsage(modelName string, t tokens) model.Usage {
+func toUsage(modelName, effort string, t tokens) model.Usage {
 	if modelName == "" {
 		modelName = "unknown"
 	}
@@ -326,7 +334,7 @@ func toUsage(modelName string, t tokens) model.Usage {
 	if fresh < 0 {
 		fresh = 0
 	}
-	return model.Usage{Model: modelName, BillingProvider: "openai", Input: fresh, CacheRead: t.Cached,
+	return model.Usage{Model: modelName, Effort: effort, BillingProvider: "openai", Input: fresh, CacheRead: t.Cached,
 		CacheWrite: t.CacheWrite, Output: t.Output, Reasoning: t.Reasoning, Calls: 1}
 }
 

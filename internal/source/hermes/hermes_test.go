@@ -136,3 +136,44 @@ func TestReadToleratesNullColumns(t *testing.T) {
 		t.Fatalf("usage = %+v", ss[0].Usage)
 	}
 }
+
+func TestReadTakesEffortFromTheSessionConfig(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state.db")
+	db, err := sql.Open("sqlite", "file:"+path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range []string{
+		`CREATE TABLE sessions (id TEXT PRIMARY KEY, started_at REAL NOT NULL, model_config TEXT)`,
+		`CREATE TABLE messages (id INTEGER PRIMARY KEY AUTOINCREMENT, session_id TEXT, role TEXT, content TEXT, tool_name TEXT, timestamp REAL)`,
+		`CREATE TABLE session_model_usage (session_id TEXT, model TEXT, billing_provider TEXT, task TEXT, api_call_count INTEGER,
+		  input_tokens INTEGER, output_tokens INTEGER, cache_read_tokens INTEGER, cache_write_tokens INTEGER, reasoning_tokens INTEGER)`,
+		`INSERT INTO sessions VALUES ('a',1000,'{"reasoning_config":{"enabled":true,"effort":"xhigh"}}')`,
+		`INSERT INTO sessions VALUES ('b',1000,'{"_usage_anchor":{}}')`,
+		`INSERT INTO sessions VALUES ('c',1000,NULL)`,
+		`INSERT INTO session_model_usage VALUES ('a','m1','openrouter','',1,1,1,0,0,0)`,
+		`INSERT INTO session_model_usage VALUES ('b','m1','openrouter','',1,1,1,0,0,0)`,
+		`INSERT INTO session_model_usage VALUES ('c','m1','openrouter','',1,1,1,0,0,0)`,
+	} {
+		if _, err := db.Exec(s); err != nil {
+			t.Fatalf("%s: %v", s, err)
+		}
+	}
+	db.Close()
+	ss, err := Read(DB{Path: path, Profile: "default"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, s := range ss {
+		for _, u := range s.Usage {
+			got[s.ID] = u.Effort
+		}
+	}
+	want := map[string]string{"hermes:default:a": "xhigh", "hermes:default:b": "", "hermes:default:c": ""}
+	for id, e := range want {
+		if got[id] != e {
+			t.Errorf("%s effort = %q, want %q", id, got[id], e)
+		}
+	}
+}

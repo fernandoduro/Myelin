@@ -1,6 +1,7 @@
 package store
 
 import (
+	"database/sql"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -171,5 +172,56 @@ func TestLoadsFollowTheirSession(t *testing.T) {
 	}
 	if len(got) != 1 || len(got[a.ID]) != 1 || got[a.ID][0] != a.Loads[0] {
 		t.Fatalf("loads = %+v, want only the reparsed loads of %s", got, a.ID)
+	}
+}
+
+func TestOpenAddsEffortToAnOldUsageTable(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "old.db")
+	db, err := sql.Open("sqlite", "file:"+path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{
+		`CREATE TABLE usage (session_id TEXT NOT NULL, model TEXT NOT NULL, billing_provider TEXT NOT NULL,
+		  input INTEGER, output INTEGER, cache_read INTEGER, cache_write INTEGER, reasoning INTEGER, calls INTEGER,
+		  PRIMARY KEY (session_id, model, billing_provider))`,
+		`INSERT INTO usage VALUES ('claude:gone','claude-opus-5-5','anthropic',1,2,3,4,0,5)`,
+	} {
+		if _, err := db.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	db.Close()
+	st, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	var effort string
+	var calls int64
+	if err := st.db.QueryRow(`SELECT effort, calls FROM usage WHERE session_id='claude:gone'`).Scan(&effort, &calls); err != nil {
+		t.Fatal(err)
+	}
+	if effort != "" || calls != 5 {
+		t.Errorf("migrated row effort=%q calls=%d, want '' and 5", effort, calls)
+	}
+	f := FileRow{Path: "/f", Provider: "claude", ParserVersion: 3}
+	s := sess("claude:new", "/f", 1)
+	s.Usage = []model.Usage{{Model: "m", Effort: "low", BillingProvider: "anthropic", Input: 1, Calls: 1}, {Model: "m", Effort: "high", BillingProvider: "anthropic", Input: 2, Calls: 1}}
+	if err := st.ReplaceFile(f, []model.Session{s}); err != nil {
+		t.Fatal(err)
+	}
+	ss, err := st.Sessions()
+	if err != nil {
+		t.Fatal(err)
+	}
+	efforts := map[string]int64{}
+	for _, x := range ss {
+		for _, u := range x.Usage {
+			efforts[x.ID+"/"+u.Effort] = u.Input
+		}
+	}
+	if efforts["claude:new/low"] != 1 || efforts["claude:new/high"] != 2 {
+		t.Errorf("usage by effort = %v", efforts)
 	}
 }

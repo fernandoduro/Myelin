@@ -227,3 +227,69 @@ func TestArchiveRootsAddSessionsWithoutStealingLiveOnes(t *testing.T) {
 		t.Fatalf("archive copy replaced the live session: cwd = %q", byID["claude:s1"])
 	}
 }
+
+func writeArchive(t *testing.T, root string, files map[string]string) {
+	t.Helper()
+	for rel, body := range files {
+		p := filepath.Join(root, rel)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestASessionInSeveralSnapshotsCountsOnceFromTheFirstRoot(t *testing.T) {
+	cfg, st := setup(t)
+	older := filepath.Join(cfg.Home, "archives", "2026-10-27", "projects")
+	newer := filepath.Join(cfg.Home, "archives", "2026-12-09", "projects")
+	writeArchive(t, older, map[string]string{"p/both.jsonl": claudeLine("/nowhere/x", "", "2026-10-02T10:00:00Z", "rb1", "early copy")})
+	cfg.ClaudeArchives = []string{older}
+	if _, err := Run(context.Background(), st, cfg); err != nil {
+		t.Fatal(err)
+	}
+	writeArchive(t, newer, map[string]string{"p/both.jsonl": claudeLine("/nowhere/x", "", "2026-10-02T10:00:00Z", "rb1", "early copy") +
+		claudeLine("/nowhere/x", "", "2026-10-03T10:00:00Z", "rb2", "later turn")})
+	cfg.ClaudeArchives = []string{newer, older}
+	if _, err := Run(context.Background(), st, cfg); err != nil {
+		t.Fatal(err)
+	}
+	ss, err := st.Sessions()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var copies int
+	var tokens int64
+	for _, s := range ss {
+		if s.ID == "claude:both" {
+			copies++
+			tokens += s.TotalTokens()
+		}
+	}
+	if copies != 1 || tokens != 22 {
+		t.Fatalf("claude:both copies=%d tokens=%d, want 1 copy with the newer snapshot's 22 tokens", copies, tokens)
+	}
+}
+
+func TestAParserVersionBumpRereadsArchiveCopies(t *testing.T) {
+	cfg, st := setup(t)
+	archive := filepath.Join(cfg.Home, "archives", "2026-10-27", "projects")
+	path := filepath.Join(archive, "p", "gone.jsonl")
+	writeArchive(t, archive, map[string]string{"p/gone.jsonl": claudeLine("/nowhere/gone", "", "2026-10-02T10:00:00Z", "rg", "only archived")})
+	cfg.ClaudeArchives = []string{archive}
+	if _, err := Run(context.Background(), st, cfg); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.DB().Exec(`UPDATE files SET parser_version=parser_version-1 WHERE path=?`, path); err != nil {
+		t.Fatal(err)
+	}
+	rep, err := Run(context.Background(), st, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.FilesRead != 1 {
+		t.Fatalf("files read = %d, want only the archive copy with the old parser version", rep.FilesRead)
+	}
+}

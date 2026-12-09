@@ -7,6 +7,7 @@ import (
 
 type Usage struct {
 	Model           string
+	Effort          string
 	BillingProvider string
 	Input           int64
 	Output          int64

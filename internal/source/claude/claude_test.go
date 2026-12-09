@@ -133,3 +133,60 @@ func TestParseRecordsLoadedAndUsedItems(t *testing.T) {
 		t.Errorf("loads = %+v (the memory index must not count as a rule)", s.Loads)
 	}
 }
+
+const effortLog = `{"type":"api-request","sessionId":"s4","timestamp":"2026-12-09T10:00:00Z","params":{"model":"claude-sonnet-5-5","output_config":{"effort":"high"}}}
+{"type":"assistant","sessionId":"s4","timestamp":"2026-12-09T10:00:01Z","requestId":"r1","uuid":"e1","perTurnEffort":"low","effort":"low","message":{"model":"claude-sonnet-5-5","content":[],"usage":{"input_tokens":1,"output_tokens":1,"cache_read_input_tokens":0,"cache_creation_input_tokens":0}}}
+{"type":"assistant","sessionId":"s4","timestamp":"2026-12-09T10:00:02Z","requestId":"r2","uuid":"e2","effort":"xhigh","message":{"model":"claude-sonnet-5-5","content":[],"usage":{"input_tokens":2,"output_tokens":1,"cache_read_input_tokens":0,"cache_creation_input_tokens":0}}}
+{"type":"api-request","sessionId":"s4","timestamp":"2026-12-09T10:00:03Z","params":{"model":"claude-sonnet-5-5","output_config":{"effort":"max"}}}
+{"type":"assistant","sessionId":"s4","timestamp":"2026-12-09T10:00:04Z","requestId":"r3","uuid":"e3","message":{"model":"claude-sonnet-5-5","content":[],"usage":{"input_tokens":3,"output_tokens":1,"cache_read_input_tokens":0,"cache_creation_input_tokens":0}}}
+{"type":"assistant","sessionId":"s4","timestamp":"2026-12-09T10:00:05Z","requestId":"r3","uuid":"e4","perTurnEffort":"medium","message":{"model":"claude-sonnet-5-5","content":[],"usage":{"input_tokens":3,"output_tokens":1,"cache_read_input_tokens":0,"cache_creation_input_tokens":0}}}
+`
+
+func TestParseSplitsUsageByEffort(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "-work-repo", "s4.jsonl")
+	write(t, p, effortLog)
+	s, _, err := ParseFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]int64{}
+	for _, u := range s.Usage {
+		got[u.Model+"/"+u.Effort] = u.Input
+	}
+	want := map[string]int64{"claude-sonnet-5-5/low": 1, "claude-sonnet-5-5/xhigh": 2, "claude-sonnet-5-5/medium": 3}
+	if len(got) != len(want) {
+		t.Fatalf("usage = %+v, want %v", s.Usage, want)
+	}
+	for k, v := range want {
+		if got[k] != v {
+			t.Errorf("%s input = %d, want %d (all: %v)", k, got[k], v, got)
+		}
+	}
+}
+
+func TestParseFallsBackToTheRequestEffort(t *testing.T) {
+	log := `{"type":"api-request","sessionId":"s5","timestamp":"2026-12-09T10:00:00Z","params":{"model":"claude-haiku-5-5","output_config":{"effort":"low"}}}
+{"type":"assistant","sessionId":"s5","timestamp":"2026-12-09T10:00:01Z","requestId":"r1","uuid":"f1","message":{"model":"claude-haiku-5-5","content":[],"usage":{"input_tokens":1,"output_tokens":1,"cache_read_input_tokens":0,"cache_creation_input_tokens":0}}}
+`
+	p := filepath.Join(t.TempDir(), "-work-repo", "s5.jsonl")
+	write(t, p, log)
+	s, _, err := ParseFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(s.Usage) != 1 || s.Usage[0].Effort != "low" {
+		t.Errorf("usage = %+v, want effort low from the api-request record", s.Usage)
+	}
+}
+
+func TestParseLeavesEffortEmptyWhenUnrecorded(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "-work-repo", "s1.jsonl")
+	write(t, p, mainLog)
+	s, _, err := ParseFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(s.Usage) != 1 || s.Usage[0].Effort != "" {
+		t.Errorf("usage = %+v, want one row with empty effort", s.Usage)
+	}
+}

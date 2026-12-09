@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"time"
 
 	"github.com/fernandoduro/myelin/internal/api"
@@ -151,7 +152,9 @@ func main() {
 
 func claudeArchives(data string) []string {
 	var roots []string
-	for _, dir := range glob(filepath.Join(data, "archives", "claude", "*")) {
+	dirs := glob(filepath.Join(data, "archives", "claude", "*"))
+	slices.Reverse(dirs) // snapshot dirs are dated: the newest copy of a session wins
+	for _, dir := range dirs {
 		if dirExists(filepath.Join(dir, "projects")) {
 			roots = append(roots, filepath.Join(dir, "projects"))
 		}

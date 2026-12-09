@@ -25,7 +25,8 @@ CREATE INDEX IF NOT EXISTS sessions_source ON sessions(source_path);
 CREATE TABLE IF NOT EXISTS usage (
   session_id TEXT NOT NULL, model TEXT NOT NULL, billing_provider TEXT NOT NULL,
   input INTEGER, output INTEGER, cache_read INTEGER, cache_write INTEGER, reasoning INTEGER, calls INTEGER,
-  PRIMARY KEY (session_id, model, billing_provider));
+  effort TEXT NOT NULL DEFAULT '',
+  PRIMARY KEY (session_id, model, effort, billing_provider));
 CREATE TABLE IF NOT EXISTS links (
   a TEXT NOT NULL, b TEXT NOT NULL, source TEXT NOT NULL, confidence REAL NOT NULL, reason TEXT NOT NULL,
   PRIMARY KEY (a, b, source));
@@ -65,7 +66,40 @@ func Open(path string) (*Store, error) {
 		db.Close()
 		return nil, err
 	}
+	if err := addUsageEffort(db); err != nil {
+		db.Close()
+		return nil, err
+	}
 	return &Store{db: db}, nil
+}
+
+// addUsageEffort rebuilds a usage table from before effort, since SQLite cannot change a primary key in place.
+func addUsageEffort(db *sql.DB) error {
+	var n int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('usage') WHERE name='effort'`).Scan(&n); err != nil || n > 0 {
+		return err
+	}
+	tx, err := db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for _, q := range []string{
+		`ALTER TABLE usage RENAME TO usage_before_effort`,
+		`CREATE TABLE usage (
+  session_id TEXT NOT NULL, model TEXT NOT NULL, billing_provider TEXT NOT NULL,
+  input INTEGER, output INTEGER, cache_read INTEGER, cache_write INTEGER, reasoning INTEGER, calls INTEGER,
+  effort TEXT NOT NULL DEFAULT '',
+  PRIMARY KEY (session_id, model, effort, billing_provider))`,
+		`INSERT INTO usage (session_id, model, billing_provider, input, output, cache_read, cache_write, reasoning, calls)
+		 SELECT session_id, model, billing_provider, input, output, cache_read, cache_write, reasoning, calls FROM usage_before_effort`,
+		`DROP TABLE usage_before_effort`,
+	} {
+		if _, err := tx.Exec(q); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
 func (s *Store) Close() error { return s.db.Close() }
@@ -123,8 +157,9 @@ func (s *Store) ReplaceFile(f FileRow, sessions []model.Session) error {
 			}
 		}
 		for _, u := range ss.Usage {
-			if _, err := tx.Exec(`INSERT OR REPLACE INTO usage VALUES (?,?,?,?,?,?,?,?,?)`,
-				ss.ID, u.Model, u.BillingProvider, u.Input, u.Output, u.CacheRead, u.CacheWrite, u.Reasoning, u.Calls); err != nil {
+			if _, err := tx.Exec(`INSERT OR REPLACE INTO usage (session_id, model, effort, billing_provider, input, output, cache_read, cache_write, reasoning, calls)
+				VALUES (?,?,?,?,?,?,?,?,?,?)`,
+				ss.ID, u.Model, u.Effort, u.BillingProvider, u.Input, u.Output, u.CacheRead, u.CacheWrite, u.Reasoning, u.Calls); err != nil {
 				return err
 			}
 		}
@@ -184,14 +219,14 @@ func (s *Store) RemoveSessions(ids []string, removedSource string) error {
 
 func (s *Store) Sessions() ([]model.Session, error) {
 	usage := map[string][]model.Usage{}
-	rows, err := s.db.Query(`SELECT session_id, model, billing_provider, input, output, cache_read, cache_write, reasoning, calls FROM usage`)
+	rows, err := s.db.Query(`SELECT session_id, model, effort, billing_provider, input, output, cache_read, cache_write, reasoning, calls FROM usage`)
 	if err != nil {
 		return nil, err
 	}
 	for rows.Next() {
 		var id string
 		var u model.Usage
-		if err := rows.Scan(&id, &u.Model, &u.BillingProvider, &u.Input, &u.Output, &u.CacheRead, &u.CacheWrite, &u.Reasoning, &u.Calls); err != nil {
+		if err := rows.Scan(&id, &u.Model, &u.Effort, &u.BillingProvider, &u.Input, &u.Output, &u.CacheRead, &u.CacheWrite, &u.Reasoning, &u.Calls); err != nil {
 			rows.Close()
 			return nil, err
 		}
