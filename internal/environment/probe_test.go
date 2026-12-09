@@ -2,6 +2,7 @@ package environment
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -281,5 +282,75 @@ func TestDefaultRunnersPinTheCheapestModel(t *testing.T) {
 		if got := r.argv("P"); !slices.Equal(got, want[r.Tool]) {
 			t.Errorf("%s argv = %q, want %q", r.Tool, got, want[r.Tool])
 		}
+	}
+}
+
+func TestRunnersUseTheGivenModels(t *testing.T) {
+	rs := Runners("sonnet", "gpt-x")
+	if got := rs[0].argv("P"); !slices.Equal(got, []string{"claude", "-p", "--model", "sonnet", "--effort", "low", "P"}) {
+		t.Errorf("Claude argv = %q", got)
+	}
+	if got := rs[1].argv("P"); !slices.Equal(got, []string{"codex", "exec", "--skip-git-repo-check", "--sandbox", "read-only", "--model", "gpt-x", "-c", "model_reasoning_effort=low", "P"}) {
+		t.Errorf("Codex argv = %q", got)
+	}
+}
+
+func unavailableModel(calls *[][]string) func(string, []string) ([]byte, error) {
+	return func(_ string, argv []string) ([]byte, error) {
+		*calls = append(*calls, argv)
+		if slices.Contains(argv, "--model") {
+			return []byte("ERROR: The 'gpt-x' model is not supported when using Codex with a ChatGPT account.\n"), errors.New("exit status 1")
+		}
+		return []byte("myelin-probe-codex\n"), nil
+	}
+}
+
+func TestCodexRetriesWithoutModelWhenModelUnavailable(t *testing.T) {
+	f := newFixture(t)
+	var calls [][]string
+	cfg := ProbeConfig{Runners: Runners("haiku", "gpt-x")[1:], Workspace: t.TempDir(), Exec: unavailableModel(&calls)}
+	reports, err := f.env.LoadedSkills(cfg, nil)
+	if err != nil || len(reports) != 1 {
+		t.Fatalf("%+v, %v", reports, err)
+	}
+	if len(calls) != 2 || slices.Contains(calls[1], "--model") || slices.Contains(calls[1], "gpt-x") {
+		t.Fatalf("calls = %q", calls)
+	}
+	if !strings.Contains(reports[0].Fallback, "gpt-x") || !slices.Equal(reports[0].Names, []string{"myelin-probe-codex"}) {
+		t.Fatalf("%+v", reports[0])
+	}
+}
+
+func TestProbeRecordsCodexModelFallback(t *testing.T) {
+	f := newFixture(t)
+	var calls [][]string
+	cfg := ProbeConfig{Candidates: DefaultCandidates(), Runners: Runners("haiku", "gpt-x")[1:], Workspace: t.TempDir(), Exec: unavailableModel(&calls)}
+	res, state, err := f.env.ProbeStart(cfg, api.ActionRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(res.Warnings, func(w string) bool { return strings.Contains(w, "gpt-x") && strings.Contains(w, "default model") }) {
+		t.Fatalf("warnings = %q", res.Warnings)
+	}
+	if !slices.Equal(state.Seen["codex"], []string{"Codex"}) {
+		t.Fatalf("seen = %v", state.Seen)
+	}
+}
+
+func TestModelFallbackOnlyForCodexAndUnavailableModel(t *testing.T) {
+	f := newFixture(t)
+	var calls [][]string
+	claude := ProbeConfig{Runners: Runners("gpt-x", "gpt-x")[:1], Workspace: t.TempDir(), Exec: unavailableModel(&calls)}
+	if _, err := f.env.LoadedSkills(claude, nil); err == nil || len(calls) != 1 {
+		t.Fatalf("Claude retried: calls = %q, err = %v", calls, err)
+	}
+	calls = nil
+	other := ProbeConfig{Runners: Runners("haiku", "gpt-x")[1:], Workspace: t.TempDir(),
+		Exec: func(_ string, argv []string) ([]byte, error) {
+			calls = append(calls, argv)
+			return []byte("ERROR: not logged in\n"), errors.New("exit status 1")
+		}}
+	if _, err := f.env.LoadedSkills(other, nil); err == nil || len(calls) != 1 {
+		t.Fatalf("retried on a non-model error: calls = %q, err = %v", calls, err)
 	}
 }

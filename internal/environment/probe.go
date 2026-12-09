@@ -30,14 +30,32 @@ const (
 	probeNote    = "Confirmed by myelin env probe-locations: each tool listed the probe skill written to the folder."
 )
 
+const (
+	DefaultClaudeModel = "haiku"
+	DefaultCodexModel  = "gpt-6-luna"
+)
+
 type Runner struct {
 	Tool    string
+	Model   string
 	Command []string
+	// Fallback runs once when Command fails because Model is unavailable.
+	Fallback []string
 }
 
-var DefaultRunners = []Runner{
-	{Tool: "Claude", Command: []string{"claude", "-p", "--model", "haiku", "--effort", "low", "{prompt}"}},
-	{Tool: "Codex", Command: []string{"codex", "exec", "--skip-git-repo-check", "--sandbox", "read-only", "--model", "gpt-6-luna", "-c", "model_reasoning_effort=low", "{prompt}"}},
+var DefaultRunners = Runners(DefaultClaudeModel, DefaultCodexModel)
+
+var modelUnavailable = regexp.MustCompile(`(?i)model\b.*\b(is not supported|not found|does not exist|is unknown|is not available|unavailable)`)
+
+func Runners(claudeModel, codexModel string) []Runner {
+	codex := []string{"codex", "exec", "--skip-git-repo-check", "--sandbox", "read-only"}
+	codexTail := []string{"-c", "model_reasoning_effort=low", "{prompt}"}
+	return []Runner{
+		{Tool: "Claude", Model: claudeModel, Command: []string{"claude", "-p", "--model", claudeModel, "--effort", "low", "{prompt}"}},
+		{Tool: "Codex", Model: codexModel,
+			Command:  slices.Concat(codex, []string{"--model", codexModel}, codexTail),
+			Fallback: slices.Concat(codex, codexTail)},
+	}
 }
 
 type ProbeConfig struct {
@@ -57,6 +75,7 @@ type LoadedReport struct {
 	Tool       string
 	Names      []string
 	Unexpected []string
+	Fallback   string
 }
 
 func DefaultCandidates() []locations.Location {
@@ -125,11 +144,26 @@ func (c ProbeConfig) exec(dir string, argv []string) ([]byte, error) {
 }
 
 func (r Runner) argv(prompt string) []string {
-	out := make([]string, len(r.Command))
-	for i, a := range r.Command {
+	return fill(r.Command, prompt)
+}
+
+func fill(command []string, prompt string) []string {
+	out := make([]string, len(command))
+	for i, a := range command {
 		out[i] = strings.ReplaceAll(a, "{prompt}", prompt)
 	}
 	return out
+}
+
+// run returns a note when the runner fell back to the tool's default model.
+func (c ProbeConfig) run(r Runner, prompt string) ([]byte, string, error) {
+	out, err := c.exec(c.Workspace, r.argv(prompt))
+	if err == nil || r.Fallback == nil || !modelUnavailable.Match(out) {
+		return out, "", err
+	}
+	note := fmt.Sprintf("%s: model %s is unavailable; retried with the tool's default model", r.Tool, r.Model)
+	out, err = c.exec(c.Workspace, fill(r.Fallback, prompt))
+	return out, note, err
 }
 
 func (e *Env) ProbeStart(cfg ProbeConfig, req api.ActionRequest) (api.ActionResult, ProbeState, error) {
@@ -197,9 +231,12 @@ func (e *Env) ProbeStart(cfg ProbeConfig, req api.ActionRequest) (api.ActionResu
 		return api.ActionResult{}, state, err
 	}
 	for _, r := range cfg.Runners {
-		out, err := cfg.exec(cfg.Workspace, r.argv(ProbePrompt))
+		out, note, err := cfg.run(r, ProbePrompt)
 		if err != nil {
 			return fail(fmt.Errorf("%s: %w", r.Tool, err))
+		}
+		if note != "" {
+			res.Warnings = append(res.Warnings, note)
 		}
 		markSeen(state.Seen, cfg.Candidates, r.Tool, ProbeNames(out))
 	}
@@ -295,11 +332,13 @@ func (e *Env) LoadedSkills(cfg ProbeConfig, cursorAnswer []byte) ([]LoadedReport
 	}
 	var out []LoadedReport
 	for _, r := range cfg.Runners {
-		b, err := cfg.exec(cfg.Workspace, r.argv(LoadedPrompt))
+		b, note, err := cfg.run(r, LoadedPrompt)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", r.Tool, err)
 		}
-		out = append(out, report(r.Tool, ProbeNames(b)))
+		rep := report(r.Tool, ProbeNames(b))
+		rep.Fallback = note
+		out = append(out, rep)
 	}
 	if len(cursorAnswer) > 0 {
 		out = append(out, report("Cursor", ProbeNames(cursorAnswer)))
