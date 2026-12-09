@@ -1,13 +1,14 @@
+import type { UsageFilter } from '../api/client';
 import type { ItemUsage, Workspace } from '../api/types';
 import { fmtTokens } from '../format';
 import { Tip } from './Tip';
 import { sessions, tips, windowLabel, type UsageWindow } from './usage';
 
-export function UsageSection({ usage, kind, workspaces, days }: { usage: ItemUsage | undefined; kind: string; workspaces: Workspace[]; days: UsageWindow }) {
+export function UsageSection({ usage, kind, workspaces, days, filter }: { usage: ItemUsage | undefined; kind: string; workspaces: Workspace[]; days: UsageWindow; filter?: UsageFilter }) {
   const usable = kind === 'skill' || kind === 'plugin';
-  if (!usage) return <section className="usage-section"><h3>Usage, {windowLabel(days)}</h3><p className="muted">No session carried or used it in this window, or its sessions came from a tool whose loads are not read (Hermes, Cursor).</p></section>;
+  if (!usage) return <section className="usage-section"><h3>Usage, {windowLabel(days, filter)}</h3><p className="muted">No session carried or used it in this window, or its sessions came from a tool whose loads are not read (Hermes, Cursor).</p></section>;
   const name = (id: number) => workspaces.find(w => w.ID === id)?.Name || `workspace ${id}`;
-  return <section className="usage-section"><h3>Usage, {windowLabel(days)}</h3>
+  return <section className="usage-section"><h3>Usage, {windowLabel(days, filter)}</h3>
     <dl className="usage-totals">
       <dt><Tip text={tips.listed}>Carried in</Tip></dt><dd>{sessions(usage.ListedSessions)}</dd>
       <dt><Tip text={tips.context}>Context tokens (est.)</Tip></dt><dd>{fmtTokens(usage.ContextTokens)}</dd>

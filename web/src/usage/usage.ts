@@ -43,7 +43,10 @@ export function countsFor(usage: LoadUsage | null, itemId: number, workspaceId =
   return item.ByWorkspace.find(w => w.WorkspaceID === workspaceId);
 }
 
-export function windowLabel(days: UsageWindow): string { return days ? `last ${days} days` : 'all time'; }
+export function windowLabel(days: UsageWindow, filter: UsageFilter = noFilter): string {
+  const pair = [filter.model, filter.effort].filter(Boolean).join(' · ');
+  return `${days ? `last ${days} days` : 'all time'}${pair ? `, ${pair}` : ''}`;
+}
 
 export function sortByWaste<T>(rows: T[], counts: (row: T) => UsageCounts | undefined): T[] {
   const key = (row: T) => { const c = counts(row); return c ? [c.UsedSessions, -c.ContextTokens] : [Infinity, 0]; };

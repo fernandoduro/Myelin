@@ -52,6 +52,6 @@ export function CatalogView({ origin = 0 }: { origin?: number }) {
       {error && <p role="alert">{error}</p>}
       <ItemList rows={shown} selectedId={selectedItem} onSelect={setSelectedItem} counts={counts} />
     </section>
-    <section className="environment-detail">{selectedItem ? <ItemPanel itemId={selectedItem} workspaces={workspaces} onChanged={() => setReloads(n => n + 1)} usage={usage?.Items.find(i => i.ItemID === selectedItem)} days={days} /> : <p className="muted">Pick an item.</p>}</section>
+    <section className="environment-detail">{selectedItem ? <ItemPanel itemId={selectedItem} workspaces={workspaces} onChanged={() => setReloads(n => n + 1)} usage={usage?.Items.find(i => i.ItemID === selectedItem)} days={days} filter={pair} /> : <p className="muted">Pick an item.</p>}</section>
   </div>;
 }

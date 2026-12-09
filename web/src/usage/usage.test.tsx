@@ -74,3 +74,8 @@ test('a badge tip describes its row button and shows when the button gets keyboa
   expect(button).toHaveFocus();
   expect(screen.getByRole('tooltip')).toHaveTextContent(tips.unused);
 });
+
+test('the usage heading names an active model and effort filter', () => {
+  render(<UsageSection usage={item} kind="skill" workspaces={[]} days={0} filter={{ model: 'claude-opus-5-5', effort: 'medium' }} />);
+  expect(screen.getByRole('heading', { name: 'Usage, all time, claude-opus-5-5 · medium' })).toBeInTheDocument();
+});
