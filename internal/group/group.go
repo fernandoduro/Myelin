@@ -20,6 +20,7 @@ type Input struct {
 type Totals struct {
 	Input, Output, CacheRead, CacheWrite, Reasoning, Calls, Total int64
 	ByModel, ByProvider                                           map[string]int64
+	ByModelEffort                                                 []model.Pair
 }
 
 type Group struct {
@@ -200,6 +201,7 @@ func newGroup(ids []string, byID map[string]*model.Session, rootOf func(string) 
 		return a.ID < b.ID
 	})
 	titles := map[string]int{}
+	var usage []model.Usage
 	for _, id := range ids {
 		s := byID[id]
 		g.Sessions = append(g.Sessions, id)
@@ -215,6 +217,7 @@ func newGroup(ids []string, byID map[string]*model.Session, rootOf func(string) 
 		if s.EndedAt.After(g.End) {
 			g.End = s.EndedAt
 		}
+		usage = append(usage, s.Usage...)
 		for _, u := range s.Usage {
 			t := &g.Totals
 			t.Input += u.Input
@@ -228,6 +231,7 @@ func newGroup(ids []string, byID map[string]*model.Session, rootOf func(string) 
 			t.ByProvider[s.Provider] += u.Total()
 		}
 	}
+	g.Totals.ByModelEffort = model.Pairs(usage)
 	first := g.Roots[0]
 	g.ID = "g:" + first
 	g.Scope = scopes[first]

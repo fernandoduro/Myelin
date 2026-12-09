@@ -138,3 +138,15 @@ func TestDeepNestCycleIgnored(t *testing.T) {
 		t.Fatalf("parent=%q tree=%d", first.ParentID, first.TreeTotal)
 	}
 }
+
+func TestTotalsByModelAndEffort(t *testing.T) {
+	a := s("a", 1, 10, "")
+	a.Usage = []model.Usage{{Model: "opus", Effort: "high", Input: 10, Calls: 2}, {Model: "sonnet", Effort: "low", Input: 3, Calls: 1}}
+	b := s("a/sub", 2, 0, "a")
+	b.Usage = []model.Usage{{Model: "opus", Effort: "high", Input: 4, Calls: 1}}
+	gs, _ := Build(Input{Sessions: []model.Session{a, b}})
+	got := groupOf(gs, "a").Totals.ByModelEffort
+	if len(got) != 2 || got[0] != (model.Pair{Model: "opus", Effort: "high", Calls: 3, Tokens: 14}) || got[1].Model != "sonnet" {
+		t.Errorf("by model and effort = %+v", got)
+	}
+}
