@@ -268,3 +268,18 @@ func TestProbeLeavesALinkedCanaryFolderAlone(t *testing.T) {
 		}
 	}
 }
+
+func TestDefaultRunnersPinTheCheapestModel(t *testing.T) {
+	want := map[string][]string{
+		"Claude": {"claude", "-p", "--model", "haiku", "--effort", "low", "P"},
+		"Codex":  {"codex", "exec", "--skip-git-repo-check", "--sandbox", "read-only", "--model", "gpt-6-luna", "-c", "model_reasoning_effort=low", "P"},
+	}
+	if len(DefaultRunners) != len(want) {
+		t.Fatalf("runners = %d, want %d", len(DefaultRunners), len(want))
+	}
+	for _, r := range DefaultRunners {
+		if got := r.argv("P"); !slices.Equal(got, want[r.Tool]) {
+			t.Errorf("%s argv = %q, want %q", r.Tool, got, want[r.Tool])
+		}
+	}
+}

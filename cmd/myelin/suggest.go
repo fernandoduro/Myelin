@@ -21,6 +21,8 @@ const (
 	askTimeout = 3 * time.Minute
 )
 
+var askArgs = []string{"claude", "-p", "--model", tagModel, "--effort", "low"}
+
 type suggestOptions struct {
 	folder, stack, scope, tags string
 	all, apply                 bool
@@ -30,7 +32,7 @@ type suggestOptions struct {
 func askHaiku(prompt string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), askTimeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "claude", "-p", "--model", tagModel)
+	cmd := exec.CommandContext(ctx, askArgs[0], askArgs[1:]...)
 	cmd.Stdin = strings.NewReader(prompt)
 	out, err := cmd.Output()
 	return string(out), err

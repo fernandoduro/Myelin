@@ -36,8 +36,8 @@ type Runner struct {
 }
 
 var DefaultRunners = []Runner{
-	{Tool: "Claude", Command: []string{"claude", "-p", "{prompt}"}},
-	{Tool: "Codex", Command: []string{"codex", "exec", "--skip-git-repo-check", "--sandbox", "read-only", "{prompt}"}},
+	{Tool: "Claude", Command: []string{"claude", "-p", "--model", "haiku", "--effort", "low", "{prompt}"}},
+	{Tool: "Codex", Command: []string{"codex", "exec", "--skip-git-repo-check", "--sandbox", "read-only", "--model", "gpt-6-luna", "-c", "model_reasoning_effort=low", "{prompt}"}},
 }
 
 type ProbeConfig struct {
