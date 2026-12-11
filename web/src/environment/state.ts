@@ -27,3 +27,9 @@ export function groupByKind<T extends { Kind: string }>(rows: T[]): Array<{ kind
 export function hideInactive<T extends { ItemID: number; State: string }>(rows: T[], showInactive: boolean, selectedId: number): T[] {
   return showInactive ? rows : rows.filter(row => row.State !== 'inactive' || (selectedId > 0 && row.ItemID === selectedId));
 }
+export function splitBuiltin<T extends { Kind: string; State?: string; Builtin?: string }>(rows: T[]): { rows: T[]; builtin: Array<{ tool: string; rows: T[] }> } {
+  const builtin = new Map<string, T[]>();
+  const rest: T[] = [];
+  rows.forEach(row => row.State === 'builtin' ? builtin.set(row.Builtin || '', [...(builtin.get(row.Builtin || '') || []), row]) : rest.push(row));
+  return { rows: rest, builtin: [...builtin.keys()].sort((a, b) => a.localeCompare(b)).map(tool => ({ tool, rows: builtin.get(tool)! })) };
+}
