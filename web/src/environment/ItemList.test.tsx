@@ -44,3 +44,10 @@ test('catalog rows flag an edit location that matches an earlier version', () =>
   expect(row).toHaveTextContent('older in source');
   expect(row).not.toHaveTextContent('newer in source');
 });
+
+test('inactive workspace rows do not name the tools they used to load in', () => {
+  render(<ItemList rows={[row({ Name: 'aws-auth', State: 'inactive' })]} onSelect={() => {}} />);
+  const button = screen.getByRole('button', { name: /aws-auth/ });
+  expect(button).toHaveTextContent('inactive');
+  expect(button).not.toHaveTextContent('Claude + Codex');
+});
