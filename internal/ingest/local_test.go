@@ -159,17 +159,68 @@ func TestIngestStripsManagedBlocks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var reason string
-	if err := c.DB().QueryRow(`SELECT reason FROM catalog_findings WHERE path=?`, globalPath).Scan(&reason); err != nil || reason != reasonEmpty {
-		t.Fatalf("global finding reason=%q err=%v", reason, err)
+	var part, reason string
+	if err := c.DB().QueryRow(`SELECT part, reason FROM catalog_findings WHERE path=?`, globalPath).Scan(&part, &reason); err != nil || part != "rule:one" || reason != orphanBlockReason("rule:one") {
+		t.Fatalf("global finding part=%q reason=%q err=%v", part, reason, err)
 	}
 	var versionID int64
-	if err := c.DB().QueryRow(`SELECT version_id FROM catalog_findings WHERE path=?`, projectPath).Scan(&versionID); err != nil {
+	if err := c.DB().QueryRow(`SELECT version_id FROM catalog_findings WHERE path=? AND part=''`, projectPath).Scan(&versionID); err != nil {
 		t.Fatal(err)
 	}
 	files, err := c.VersionFiles(versionID)
 	if err != nil || len(files) != 1 || string(files[0].Content) != "# My notes\nKeep this.\n" {
 		t.Fatalf("project files=%+v err=%v", files, err)
+	}
+}
+
+func TestIngestLinksPlacedBlocksToTheirItems(t *testing.T) {
+	root := t.TempDir()
+	claude, codex := filepath.Join(root, ".claude"), filepath.Join(root, ".codex")
+	placed, empty := filepath.Join(claude, "CLAUDE.md"), filepath.Join(codex, "AGENTS.md")
+	block := "<!-- myelin:item rule:one -->\nManaged.\n<!-- /myelin:item -->\n"
+	writeFixture(t, placed, block, 0o644)
+	writeFixture(t, empty, "", 0o644)
+	c := testCatalog(t)
+	seed, err := c.AddSource(catalog.Source{Kind: "import", Label: "seed"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ref, err := c.PutVersion(catalog.NewVersion{Key: "rule:one", Kind: "rule", Name: "one", Files: []catalog.File{{Path: "one.md", Content: []byte("Managed.\n")}},
+		Origin: catalog.Origin{SourceID: seed, Path: "/seed/one.md"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	global, err := c.GlobalWorkspace()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.SavePlacement(catalog.PlacementChange{
+		Placement: catalog.Placement{ItemID: ref.ItemID, WorkspaceID: global, State: "active", VersionID: ref.VersionID, Tools: []string{"Claude"}},
+		Blocks:    []catalog.RuleBlock{{Tools: []string{"Claude"}, Target: placed, Key: "rule:one", Block: block, Active: true}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	report, err := Scan(c, LocalConfig{Host: "test-host", Scan: scan.Config{ClaudeHome: claude, CodexHome: codex}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var count int
+	if err := c.DB().QueryRow(`SELECT COUNT(*) FROM catalog_findings WHERE path=?`, placed).Scan(&count); err != nil || count != 1 {
+		t.Fatalf("findings for the placed file = %d err=%v", count, err)
+	}
+	var part, reason string
+	var itemID, versionID int64
+	if err := c.DB().QueryRow(`SELECT part, reason, COALESCE(item_id,0), COALESCE(version_id,0) FROM catalog_findings WHERE path=?`, placed).Scan(&part, &reason, &itemID, &versionID); err != nil {
+		t.Fatal(err)
+	}
+	if part != "rule:one" || reason != "" || itemID != ref.ItemID || versionID != ref.VersionID {
+		t.Fatalf("placed finding part=%q reason=%q item=%d version=%d, want rule:one, no reason, item %d version %d", part, reason, itemID, versionID, ref.ItemID, ref.VersionID)
+	}
+	if err := c.DB().QueryRow(`SELECT reason FROM catalog_findings WHERE path=?`, empty).Scan(&reason); err != nil || reason != reasonEmpty {
+		t.Fatalf("0-byte file reason=%q err=%v", reason, err)
+	}
+	if report.Placed != 1 || report.Skipped[reasonEmpty] != 1 || report.Skipped[orphanBlockReason("rule:one")] != 0 {
+		t.Fatalf("report placed=%d skipped=%v", report.Placed, report.Skipped)
 	}
 }
 

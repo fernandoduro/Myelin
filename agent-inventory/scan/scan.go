@@ -187,6 +187,7 @@ func List(cfg Config) ([]Item, error) {
 	addDir(under(cfg.SharedHome, "runtime"), "rule", "Shared", scopeGlobal)
 	addDir(under(cfg.SharedHome, "hooks"), "hook", "Shared", scopeGlobal)
 	addDir(under(cfg.ClaudeHome, "hooks"), "hook", "Claude", scopeGlobal)
+	addDir(under(cfg.ClaudeHome, "rules"), "rule", "Claude", scopeGlobal)
 	addDir(under(cfg.CodexHome, "rules"), "rule", "Codex", scopeGlobal)
 	addDir(under(cfg.CodexHome, "hooks"), "hook", "Codex", scopeGlobal)
 	addDir(under(cfg.HermesHome, "memories"), "memory", "Hermes", scopeGlobal)

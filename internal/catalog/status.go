@@ -47,7 +47,9 @@ func (c *Catalog) Status() (Status, error) {
 		return out, err
 	}
 	rows.Close()
-	rows, err = c.db.Query(`SELECT CASE WHEN f.version_id IS NOT NULL THEN 'unmanaged' WHEN f.builtin != '' THEN 'builtin' WHEN f.reason != '' THEN 'not_ingested' ELSE 'unaccounted' END, f.reason, COUNT(*)
+	rows, err = c.db.Query(`SELECT CASE
+		WHEN f.version_id IS NOT NULL AND EXISTS(SELECT 1 FROM catalog_rule_blocks b WHERE b.target=f.path AND b.key=f.part AND b.active=1) THEN 'placed'
+		WHEN f.version_id IS NOT NULL THEN 'unmanaged' WHEN f.builtin != '' THEN 'builtin' WHEN f.reason != '' THEN 'not_ingested' ELSE 'unaccounted' END, f.reason, COUNT(*)
 		FROM catalog_findings f JOIN catalog_sources s ON s.id=f.source_id AND s.kind='scan' GROUP BY 1, 2`)
 	if err != nil {
 		return out, err

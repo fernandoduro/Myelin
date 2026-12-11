@@ -11,9 +11,9 @@ import (
 )
 
 type Report struct {
-	SourceIDs                                                     []int64
-	Listed, Ingested, NewItems, NewVersions, Builtin, InlineHooks int
-	Skipped                                                       map[string]int
+	SourceIDs                                                             []int64
+	Listed, Ingested, NewItems, NewVersions, Placed, Builtin, InlineHooks int
+	Skipped                                                               map[string]int
 }
 
 func (r Report) Result(label string) api.ScanResult {
@@ -48,13 +48,13 @@ func (r Report) Counts() map[string]int {
 		skipped += n
 	}
 	return map[string]int{"listed": r.Listed, "ingested": r.Ingested, "new_items": r.NewItems, "new_versions": r.NewVersions,
-		"builtin": r.Builtin, "skipped": skipped, "inline_hooks": r.InlineHooks}
+		"placed": r.Placed, "builtin": r.Builtin, "skipped": skipped, "inline_hooks": r.InlineHooks}
 }
 
 func (r Report) Write(w io.Writer, title string) {
 	c := r.Counts()
-	fmt.Fprintf(w, "%s: %d listed · %d in catalog (%d new items, %d new versions) · %d built in · %d not ingested\n",
-		title, c["listed"], c["ingested"], c["new_items"], c["new_versions"], c["builtin"], c["skipped"])
+	fmt.Fprintf(w, "%s: %d listed · %d in catalog (%d new items, %d new versions) · %d placed · %d built in · %d not ingested\n",
+		title, c["listed"], c["ingested"], c["new_items"], c["new_versions"], c["placed"], c["builtin"], c["skipped"])
 	for _, reason := range slices.Sorted(maps.Keys(r.Skipped)) {
 		fmt.Fprintf(w, "  %5d  %s\n", r.Skipped[reason], reason)
 	}
