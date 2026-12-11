@@ -1,4 +1,4 @@
-import { groupByKind, stateLabel } from './state';
+import { groupByKind, hideInactive, stateLabel } from './state';
 
 test('workspace states explain whether an item is usable from this location', () => {
   const row = { ItemID: 0, Kind: 'skill', Name: 'x', Description: '', Tools: [], State: 'builtin', Reason: '', Builtin: 'Codex', Paths: [], PlacementID: 0, VersionID: 0 };
@@ -13,4 +13,11 @@ test('workspace states explain whether an item is usable from this location', ()
 
 test('known kinds lead in stable order', () => {
   expect(groupByKind([{ Kind: 'hook' }, { Kind: 'zz' }, { Kind: 'skill' }, { Kind: 'skill' }]).map(g => `${g.kind}:${g.rows.length}`)).toEqual(['skill:2', 'hook:1', 'zz:1']);
+});
+
+test('inactive rows stay hidden unless shown or selected', () => {
+  const rows = [{ ItemID: 1, State: 'active' }, { ItemID: 2, State: 'inactive' }, { ItemID: 3, State: 'inactive' }];
+  expect(hideInactive(rows, false, 0).map(r => r.ItemID)).toEqual([1]);
+  expect(hideInactive(rows, false, 3).map(r => r.ItemID)).toEqual([1, 3]);
+  expect(hideInactive(rows, true, 0).map(r => r.ItemID)).toEqual([1, 2, 3]);
 });

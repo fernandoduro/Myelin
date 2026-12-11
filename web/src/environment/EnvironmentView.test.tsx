@@ -59,3 +59,15 @@ test('a project workspace offers suggestions and Global does not', async () => {
   expect(await screen.findByText('Nothing in the catalog matches this project.')).toBeInTheDocument();
   expect(suggestions).toHaveBeenCalledWith(2);
 });
+
+test('inactive items are hidden until Show inactive is checked', async () => {
+  const item = (ItemID: number, Name: string, State: string) => ({ ItemID, Kind: 'skill', Name, Description: '', Tools: ['Claude'], State, Reason: '', Builtin: '', Paths: [], PlacementID: 0, VersionID: 0 });
+  const api = { ...stubApi, workspaces: vi.fn().mockResolvedValue([{ ID: 1, Key: 'global', Name: 'Global', Remote: '', Global: true, Paths: [], Counts: {}, TakenOver: {} }]),
+    workspaceItems: vi.fn().mockResolvedValue([item(1, 'release-notes', 'active'), item(2, 'aws-auth', 'inactive')]) };
+  render(<ApiContext.Provider value={api}><EnvironmentView /></ApiContext.Provider>);
+  expect(await screen.findByRole('heading', { name: 'Skills (1)' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /aws-auth/ })).toBeNull();
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Show inactive (1)' }));
+  expect(screen.getByRole('button', { name: /aws-auth/ })).toHaveTextContent('inactive');
+  expect(screen.getByRole('heading', { name: 'Skills (2)' })).toBeInTheDocument();
+});
