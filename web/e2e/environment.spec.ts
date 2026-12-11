@@ -13,14 +13,12 @@ test('Environment shows workspaces, source states and a version diff', async ({ 
   await expect(skillInstaller).toBeVisible();
   await expect(skillInstaller).not.toContainText('built into');
   await expect(page.getByRole('button', { name: /branch-only/ })).toContainText('found here');
-  await expect(page.getByRole('button', { name: /settings\.json/ })).toContainText('not ingested');
   await releaseNotes.click();
   await expect(page.getByRole('heading', { name: 'release-notes', level: 2 })).toBeVisible();
   await expect(page.getByText(/teammate@teammate-laptop/)).toBeVisible();
   await page.getByRole('button', { name: 'Compare' }).click();
   await expect(page.getByRole('table', { name: 'diff SKILL.md' }).locator('tr.op-replace')).toContainText('Teammate version.');
   await workspaces.getByRole('button', { name: /example-app/ }).click();
-  await expect(page.getByRole('button', { name: /scratch/ })).toContainText('not ingested');
   await expect(page.getByRole('button', { name: /AGENTS\.md/ })).toContainText('on disk · in catalog');
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Catalog' }).click();
   await expect(workspaces).toHaveCount(0);
@@ -36,3 +34,18 @@ test('Environment shows workspaces, source states and a version diff', async ({ 
   await expect(page.getByRole('button', { name: /pr-review/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /typescript\.mdc/ })).toHaveCount(0);
 });
+
+for (const [workspace, name] of [['Global', 'settings.json'], ['example-app', 'scratch']]) {
+  test(`Environment hides ${name} until its not-ingested group opens`, async ({ page }) => {
+    await page.goto('/#/environment');
+    await page.getByRole('navigation', { name: 'Workspaces' }).getByRole('button', { name: new RegExp(workspace) }).click();
+    const item = page.locator('.item-list button').filter({ has: page.getByText(name, { exact: true }) });
+    await expect(item).toHaveCount(1);
+    await expect(item).toBeHidden();
+    const group = page.locator('.item-list details.builtin-group').filter({ has: page.getByText(name, { exact: true }) });
+    await group.locator('summary').filter({ hasText: /^Not ingested/ }).click();
+    await expect(item).toBeVisible();
+    await expect(item).toHaveText(name);
+    await expect(item).toBeDisabled();
+  });
+}

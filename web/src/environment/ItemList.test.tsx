@@ -3,15 +3,33 @@ import userEvent from '@testing-library/user-event';
 import { ItemList } from './ItemList';
 
 const row = (over: object) => ({ ItemID: 1, Kind: 'skill', Name: 'release-notes', Description: '', Tools: ['Claude', 'Codex'], State: 'unmanaged', Reason: '', Builtin: '', Paths: [], PlacementID: 0, VersionID: 0, ...over });
-test('items group by kind; absent catalog items cannot open', async () => {
+test('items group by kind and select by item ID', async () => {
   const onSelect = vi.fn();
-  render(<ItemList rows={[row({}), row({ ItemID: 0, Name: 'scratch', State: 'not_ingested', Reason: 'no tool loads it' }), row({ ItemID: 2, Kind: 'hook', Name: 'guard.sh' })]} onSelect={onSelect} />);
-  expect(screen.getByRole('heading', { name: 'Skills (2)' })).toBeInTheDocument();
+  render(<ItemList rows={[row({}), row({ ItemID: 2, Kind: 'hook', Name: 'guard.sh' })]} onSelect={onSelect} />);
+  expect(screen.getByRole('heading', { name: 'Skills (1)' })).toBeInTheDocument();
   expect(screen.getByRole('heading', { name: 'Hooks (1)' })).toBeInTheDocument();
-  expect(screen.getByText('no tool loads it')).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: /scratch/ })).toBeDisabled();
   await userEvent.click(screen.getByRole('button', { name: /release-notes/ }));
   expect(onSelect).toHaveBeenCalledWith(1);
+});
+
+test('not-ingested rows collapse by reason after builtin groups in each kind', () => {
+  render(<ItemList rows={[
+    row({}),
+    row({ ItemID: 0, Name: 'scratch', State: 'not_ingested', Reason: 'unsupported' }),
+    row({ ItemID: 0, Name: 'plan', State: 'builtin', Builtin: 'Hermes' }),
+    row({ ItemID: 0, Name: 'draft', State: 'not_ingested', Reason: 'unsupported' }),
+    row({ ItemID: 0, Name: 'config', State: 'not_ingested', Reason: 'config file' }),
+    row({ ItemID: 0, Name: 'unknown', State: 'not_ingested' }),
+    row({ ItemID: 0, Kind: 'hook', Name: 'guard.sh', State: 'not_ingested', Reason: 'config file' }),
+  ]} onSelect={() => {}} />);
+  expect([...screen.getAllByRole('heading')].map(h => h.textContent)).toEqual(['Skills (1)', 'Hooks (0)']);
+  expect([...document.querySelectorAll('.builtin-group summary')].map(s => s.textContent)).toEqual([
+    'Built into Hermes (1)', 'Not ingested (1)', 'Not ingested · config file (1)', 'Not ingested · unsupported (2)', 'Not ingested · config file (1)',
+  ]);
+  expect([...document.querySelectorAll('details')].every(d => !d.open)).toBe(true);
+  const scratch = screen.getByRole('button', { name: /scratch/, hidden: true });
+  expect(scratch).toHaveTextContent(/^scratch$/);
+  expect(scratch).toBeDisabled();
 });
 
 test('catalog rows show placements, source state and pins', () => {
