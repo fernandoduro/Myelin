@@ -7,7 +7,11 @@ test('Environment shows workspaces, source states and a version diff', async ({ 
   await workspaces.getByRole('button', { name: /Global/ }).click();
   const releaseNotes = page.getByRole('button', { name: /release-notes/ });
   await expect(releaseNotes).toContainText('on disk · in catalog');
-  await expect(page.getByRole('button', { name: /skill-installer/ })).toContainText('built into Codex');
+  const skillInstaller = page.getByRole('button', { name: /skill-installer/ });
+  await expect(skillInstaller).toBeHidden();
+  await page.getByText(/^Built into Codex \(\d+\)$/).click();
+  await expect(skillInstaller).toBeVisible();
+  await expect(skillInstaller).not.toContainText('built into');
   await expect(page.getByRole('button', { name: /branch-only/ })).toContainText('found here');
   await expect(page.getByRole('button', { name: /settings\.json/ })).toContainText('not ingested');
   await releaseNotes.click();

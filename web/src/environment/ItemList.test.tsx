@@ -51,3 +51,18 @@ test('inactive workspace rows do not name the tools they used to load in', () =>
   expect(button).toHaveTextContent('inactive');
   expect(button).not.toHaveTextContent('Claude + Codex');
 });
+
+test('builtin rows collapse into one group per tool that the kind heading does not count', () => {
+  render(<ItemList rows={[row({}), row({ ItemID: 0, Name: 'plan', State: 'builtin', Builtin: 'Hermes', Tools: [] }), row({ ItemID: 0, Name: 'skill-installer', State: 'builtin', Builtin: 'Codex', Tools: [] }), row({ ItemID: 0, Name: 'debug', State: 'builtin', Builtin: 'Hermes', Tools: [] })]} onSelect={() => {}} />);
+  expect(screen.getByRole('heading', { name: 'Skills (1)' })).toBeInTheDocument();
+  expect([...document.querySelectorAll('summary')].map(s => s.textContent)).toEqual(['Built into Codex (1)', 'Built into Hermes (2)']);
+  expect([...document.querySelectorAll('details')].map(d => d.open)).toEqual([false, false]);
+  expect(screen.getByRole('button', { name: /plan/, hidden: true }).closest('details')).toHaveTextContent('Built into Hermes');
+  expect(screen.getByRole('button', { name: /plan/, hidden: true })).not.toHaveTextContent('built into');
+});
+
+test('the group holding the selected builtin item is open', () => {
+  render(<ItemList rows={[row({ ItemID: 9, Name: 'plan', State: 'builtin', Builtin: 'Hermes' }), row({ ItemID: 0, Name: 'skill-installer', State: 'builtin', Builtin: 'Codex' })]} selectedId={9} onSelect={() => {}} />);
+  expect(screen.getByRole('button', { name: /plan/ }).closest('details')!.open).toBe(true);
+  expect(screen.getByRole('button', { name: /skill-installer/, hidden: true }).closest('details')!.open).toBe(false);
+});
