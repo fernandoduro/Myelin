@@ -27,9 +27,22 @@ export function groupByKind<T extends { Kind: string }>(rows: T[]): Array<{ kind
 export function hideInactive<T extends { ItemID: number; State: string }>(rows: T[], showInactive: boolean, selectedId: number): T[] {
   return showInactive ? rows : rows.filter(row => row.State !== 'inactive' || (selectedId > 0 && row.ItemID === selectedId));
 }
-export function splitBuiltin<T extends { Kind: string; State?: string; Builtin?: string }>(rows: T[]): { rows: T[]; builtin: Array<{ tool: string; rows: T[] }> } {
-  const builtin = new Map<string, T[]>();
+export function splitGroups<T extends { Kind: string; State?: string; Builtin?: string; Reason?: string }>(rows: T[]) {
+  const grouped = { builtin: new Map<string, T[]>(), not_ingested: new Map<string, T[]>() };
   const rest: T[] = [];
-  rows.forEach(row => row.State === 'builtin' ? builtin.set(row.Builtin || '', [...(builtin.get(row.Builtin || '') || []), row]) : rest.push(row));
-  return { rows: rest, builtin: [...builtin.keys()].sort((a, b) => a.localeCompare(b)).map(tool => ({ tool, rows: builtin.get(tool)! })) };
+  for (const row of rows) {
+    if (row.State === 'builtin' || row.State === 'not_ingested') {
+      const label = (row.State === 'builtin' ? row.Builtin : row.Reason) ?? '';
+      const groups = grouped[row.State];
+      const members = groups.get(label);
+      if (members) members.push(row);
+      else groups.set(label, [row]);
+    } else {
+      rest.push(row);
+    }
+  }
+  const groups = (['builtin', 'not_ingested'] as const).flatMap(state =>
+    [...grouped[state]].sort(([a], [b]) => a.localeCompare(b)).map(([label, rows]) => ({ state, label, rows })),
+  );
+  return { rows: rest, groups };
 }
