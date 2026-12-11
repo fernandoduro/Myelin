@@ -25,6 +25,8 @@ const (
 
 func pluginReason(key string) string { return "part of plugin " + key }
 
+func orphanBlockReason(key string) string { return "Myelin block with no placement: " + key }
+
 type candidate struct {
 	Kind, Tool, Name, Scope, Path string
 	Also, RunBy                   []string

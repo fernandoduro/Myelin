@@ -1,6 +1,8 @@
 package ingest
 
 import (
+	"bytes"
+	"errors"
 	"fmt"
 	"os"
 	"path"
@@ -119,11 +121,19 @@ func (l *local) ingest(item scan.Item) error {
 		}
 	}
 	if item.Kind == "rule" && body != nil {
-		var err error
-		body, err = stripManagedRuleBlocks(body)
+		rest, keys, err := splitManagedBlocks(body)
 		if err != nil {
 			return skip("unreadable: " + err.Error())
 		}
+		for _, key := range keys {
+			if err := l.recordBlock(base, key); err != nil {
+				return err
+			}
+		}
+		if len(keys) > 0 && len(bytes.TrimSpace(rest)) == 0 {
+			return nil
+		}
+		body = rest
 	}
 	tools, reason := classify(candidate{Kind: item.Kind, Tool: item.Provider, Name: item.Name, Scope: item.Scope, Path: item.Path, Also: item.Also, RunBy: item.RunBy, Global: item.Global, Plugin: item.Plugin, Body: body})
 	if reason != "" {
@@ -183,24 +193,45 @@ func (l *local) ingest(item scan.Item) error {
 	return nil
 }
 
-func stripManagedRuleBlocks(body []byte) ([]byte, error) {
+func splitManagedBlocks(body []byte) ([]byte, []string, error) {
 	if !envfs.HasBlockMarker(body) {
-		return body, nil
+		return body, nil, nil
 	}
 	doc, err := envfs.ParseBlocks(body)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	if len(doc.Blocks) == 0 {
-		return body, nil
-	}
-	out := make([]byte, 0, len(body))
+	rest := make([]byte, 0, len(body))
+	keys := make([]string, 0, len(doc.Blocks))
 	start := 0
 	for _, block := range doc.Blocks {
-		out = append(out, body[start:block.Start]...)
+		rest = append(rest, body[start:block.Start]...)
 		start = block.End
+		keys = append(keys, block.Key)
 	}
-	return append(out, body[start:]...), nil
+	return append(rest, body[start:]...), keys, nil
+}
+
+func (l *local) recordBlock(finding catalog.Finding, key string) error {
+	finding.Part = key
+	owner, err := l.c.BlockOwner(finding.Path, key)
+	if errors.Is(err, catalog.ErrNotFound) {
+		finding.Reason = orphanBlockReason(key)
+		l.findings = append(l.findings, finding)
+		l.report.skip(finding.Reason)
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	p, err := l.c.PlacementByID(owner)
+	if err != nil {
+		return err
+	}
+	finding.ItemID, finding.VersionID = p.ItemID, p.VersionID
+	l.findings = append(l.findings, finding)
+	l.report.Placed++
+	return nil
 }
 
 func (l *local) sectioned(item scan.Item, base catalog.Finding, body []byte, tools []string) (bool, error) {

@@ -6,7 +6,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/fernandoduro/myelin/agent-inventory/scan"
 	"github.com/fernandoduro/myelin/internal/api"
+	"github.com/fernandoduro/myelin/internal/ingest"
 )
 
 const takeoverRules = "<!-- fixture preamble -->\n\n# House rules\nUse tabs.\n\n# Commit style\nShort subjects.\n"
@@ -93,6 +95,40 @@ func TestTakeOverRulesReplacesGeneratorOutput(t *testing.T) {
 	updates, err := h.env.UpdateRules(true)
 	if err != nil || len(updates) != 0 {
 		t.Fatalf("update-rules after take-over %+v %v", updates, err)
+	}
+}
+
+func TestScanShowsPlacedRuleFilesOnceInGlobal(t *testing.T) {
+	h := newRuleHome(t)
+	h.ok(h.env.TakeOver(api.ActionRequest{Action: api.ActionTakeOver, WorkspaceID: h.global, Kind: "rule"}))
+	cfg := scan.Config{ClaudeHome: h.homes.Claude, CodexHome: h.homes.Codex, CursorHome: h.homes.Cursor, SharedHome: h.homes.Agents, Workspaces: []string{h.home}}
+	if _, err := ingest.Scan(h.c, ingest.LocalConfig{Scan: cfg, Host: "h"}); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := h.env.WorkspaceItems(h.global)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rulesDir := filepath.Join(h.homes.Claude, "rules")
+	seen := map[string]int{}
+	for _, row := range rows {
+		for _, path := range row.Paths {
+			if path != h.agentsMd && filepath.Dir(path) != rulesDir {
+				continue
+			}
+			if row.State == "not_ingested" {
+				t.Fatalf("placed file listed as not ingested: %+v", row)
+			}
+			seen[path]++
+		}
+	}
+	for _, name := range []string{"rules-house-rules.md", "rules-commit-style.md", "runtime-claude.md"} {
+		if seen[filepath.Join(rulesDir, name)] != 1 {
+			t.Fatalf("%s is in %d Global rows, want 1", name, seen[filepath.Join(rulesDir, name)])
+		}
+	}
+	if err := h.c.DB().QueryRow(`SELECT 1 FROM catalog_findings WHERE path LIKE ? AND workspace_id != ?`, rulesDir+"/%", h.global).Scan(new(int)); err == nil {
+		t.Fatal("a placed rule file is recorded outside Global")
 	}
 }
 
