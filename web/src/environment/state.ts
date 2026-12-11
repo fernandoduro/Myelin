@@ -24,3 +24,6 @@ export function groupByKind<T extends { Kind: string }>(rows: T[]): Array<{ kind
     return a.localeCompare(b);
   }).map(kind => ({ kind, rows: grouped.get(kind)! }));
 }
+export function hideInactive<T extends { ItemID: number; State: string }>(rows: T[], showInactive: boolean, selectedId: number): T[] {
+  return showInactive ? rows : rows.filter(row => row.State !== 'inactive' || (selectedId > 0 && row.ItemID === selectedId));
+}

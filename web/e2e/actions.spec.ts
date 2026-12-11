@@ -31,6 +31,13 @@ test('add to a project, deactivate, take over and restore', async ({ page }) => 
   await expect(releaseNotes).toContainText('inactive');
 
   await expect(page.getByRole('button', { name: /lint-rules/ })).toContainText('on disk · in catalog');
+  await page.getByRole('button', { name: /lint-rules/ }).click();
+  await expect(releaseNotes).toHaveCount(0);
+  const showInactive = page.getByRole('checkbox', { name: /Show inactive/ });
+  await showInactive.check();
+  await expect(releaseNotes).toContainText('inactive');
+  await showInactive.uncheck();
+  await expect(releaseNotes).toHaveCount(0);
   await page.getByRole('button', { name: 'Take over skills' }).click();
   await apply(page, 'Take over', '.claude/skills/lint-rules');
   await expect(page.getByRole('button', { name: /lint-rules/ })).toHaveCount(0);

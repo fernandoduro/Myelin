@@ -95,3 +95,4 @@ pre{white-space:pre-wrap;background:var(--sel);padding:10px;border-radius:4px}
 .usage-table { border-collapse: collapse; margin-top: 0.5rem; }
 .usage-table th, .usage-table td { padding: 0.25rem 0.75rem 0.25rem 0; text-align: left; }
 .usage-table td:not(:first-child), .usage-table th:not(:first-child) { text-align: right; }
+.inactive-toggle{display:flex;gap:6px;align-items:center;margin:10px 0}
