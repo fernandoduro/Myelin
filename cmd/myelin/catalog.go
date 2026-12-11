@@ -195,8 +195,8 @@ func runCatalog(args []string, env catalogEnv) error {
 		for _, source := range status.Sources {
 			fmt.Fprintf(env.Out, "  %-7s %-28s %s  listed %d ingested %d\n", source.Kind, source.Label, source.UpdatedAt.Format("2006-01-02 15:04"), source.Counts["listed"], source.Counts["ingested"])
 		}
-		fmt.Fprintf(env.Out, "findings on this machine: unmanaged %d · built in %d · not ingested %d · unaccounted %d\n",
-			status.States["unmanaged"], status.States["builtin"], status.States["not_ingested"], status.Unaccounted)
+		fmt.Fprintf(env.Out, "findings on this machine: unmanaged %d · placed %d · built in %d · not ingested %d · unaccounted %d\n",
+			status.States["unmanaged"], status.States["placed"], status.States["builtin"], status.States["not_ingested"], status.Unaccounted)
 		reasons := make([]string, 0, len(status.Reasons))
 		for reason := range status.Reasons {
 			reasons = append(reasons, reason)
