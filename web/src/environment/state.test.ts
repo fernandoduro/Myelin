@@ -1,4 +1,4 @@
-import { groupByKind, hideInactive, splitBuiltin, stateLabel } from './state';
+import { groupByKind, hideInactive, splitGroups, stateLabel } from './state';
 
 test('workspace states explain whether an item is usable from this location', () => {
   const row = { ItemID: 0, Kind: 'skill', Name: 'x', Description: '', Tools: [], State: 'builtin', Reason: '', Builtin: 'Codex', Paths: [], PlacementID: 0, VersionID: 0 };
@@ -22,9 +22,26 @@ test('inactive rows stay hidden unless shown or selected', () => {
   expect(hideInactive(rows, true, 0).map(r => r.ItemID)).toEqual([1, 2, 3]);
 });
 
-test('builtin rows split out by tool, other rows keep their order', () => {
-  const rows = [{ ItemID: 1, Kind: 'skill', State: 'active' }, { ItemID: 0, Kind: 'skill', State: 'builtin', Builtin: 'Hermes' }, { ItemID: 2, Kind: 'skill', State: 'unmanaged' }, { ItemID: 0, Kind: 'skill', State: 'builtin', Builtin: 'Cursor' }];
-  const split = splitBuiltin(rows);
-  expect(split.rows.map(r => r.ItemID)).toEqual([1, 2]);
-  expect(split.builtin.map(g => `${g.tool}:${g.rows.length}`)).toEqual(['Cursor:1', 'Hermes:1']);
+test('builtin rows split by tool and un-ingested rows split by reason', () => {
+  const rows = [
+    { ItemID: 1, Kind: 'skill', State: 'active' },
+    { ItemID: 0, Kind: 'skill', State: 'builtin', Builtin: 'Hermes' },
+    { ItemID: 0, Kind: 'skill', State: 'not_ingested', Reason: 'unsupported' },
+    { ItemID: 2, Kind: 'skill', State: 'unmanaged' },
+    { ItemID: 0, Kind: 'skill', State: 'not_ingested', Reason: 'config file' },
+    { ItemID: 0, Kind: 'skill', State: 'builtin', Builtin: 'Cursor' },
+    { ItemID: 0, Kind: 'skill', State: 'not_ingested', Reason: 'unsupported' },
+    { ItemID: 0, Kind: 'skill', State: 'not_ingested', Reason: '' },
+  ];
+  const split = splitGroups(rows);
+  expect(split).toEqual({
+    rows: [rows[0], rows[3]],
+    groups: [
+      { state: 'builtin', label: 'Cursor', rows: [rows[5]] },
+      { state: 'builtin', label: 'Hermes', rows: [rows[1]] },
+      { state: 'not_ingested', label: '', rows: [rows[7]] },
+      { state: 'not_ingested', label: 'config file', rows: [rows[4]] },
+      { state: 'not_ingested', label: 'unsupported', rows: [rows[2], rows[6]] },
+    ],
+  });
 });
